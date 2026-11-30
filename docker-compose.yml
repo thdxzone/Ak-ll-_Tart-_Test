@@ -17,3 +17,11 @@ services:
       - /var/run/dbus:/var/run/dbus
     expose:
       - "8000"
+    networks:
+      - default
+      # Coolify'ın veritabanlarının bulunduğu ağ; PostgreSQL'in internal adresine buradan ulaşılır
+      - coolify
+
+networks:
+  coolify:
+    external: true
