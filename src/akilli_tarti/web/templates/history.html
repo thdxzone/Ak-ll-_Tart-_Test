@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block charts %}{% include "_chart_scripts.html" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Geçmiş</h1>
+  <div class="actions">
+    <a id="export-csv" class="button secondary" href="#">CSV indir</a>
+    <a id="export-xlsx" class="button secondary" href="#">Excel indir</a>
+  </div>
+</div>
+
+{% include "_filters.html" %}
+
+<section class="card">
+  <div class="chart-box"><canvas id="history-chart"></canvas></div>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Tarih</th><th>Ağırlık</th><th>Tartı değeri</th><th>BMI</th>
+          <th>Yağ <small>(tahmini)</small></th><th>Direnç</th><th>Etiketler</th><th>Not</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="history-rows"></tbody>
+    </table>
+  </div>
+  <p id="history-empty" class="empty" hidden>Seçilen aralıkta ölçüm yok.</p>
+</section>
+
+<dialog id="measurement-dialog" class="dialog">
+  <form id="measurement-form">
+    <h3>Ölçümü düzenle</h3>
+    <p class="muted" data-role="summary"></p>
+    <label>Profil <select name="profile_id"></select></label>
+    <label>Etiketler <small class="muted">(virgülle ayırın)</small>
+      <input name="tags" list="tag-suggestions" placeholder="sabah aç karnına, spor sonrası">
+    </label>
+    <datalist id="tag-suggestions"></datalist>
+    <label>Not <textarea name="note" rows="3" maxlength="1000"></textarea></label>
+    <label class="checkbox"><input type="checkbox" name="is_verified"> Ölçüm doğrulandı</label>
+    <p class="form-error" data-role="error" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" data-role="cancel">Vazgeç</button>
+      <button type="submit" class="button">Kaydet</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

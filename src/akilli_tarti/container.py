@@ -1,0 +1,67 @@
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from akilli_tarti.config import ScaleSourceKind, Settings
+from akilli_tarti.db import create_db_engine, create_session_factory, init_schema
+from akilli_tarti.domain.alerts import AlertRule, load_rules
+from akilli_tarti.domain.body_composition import BodyCompositionCalculator, get_calculator
+from akilli_tarti.domain.dedup import DuplicateGuard
+from akilli_tarti.repositories.measurement_repo import MeasurementRepository
+from akilli_tarti.scale.fake_source import FakeScaleSource
+from akilli_tarti.scale.source import ScaleSource
+from akilli_tarti.services.ingest import MeasurementIngestService
+from akilli_tarti.services.live_bus import LiveBus
+from akilli_tarti.services.recording import MeasurementRecorder
+from akilli_tarti.services.settings_store import SettingsStore
+
+
+@dataclass(frozen=True)
+class AppContainer:
+    config: Settings
+    session_factory: sessionmaker[Session]
+    settings_store: SettingsStore
+    bus: LiveBus
+    calculator: BodyCompositionCalculator
+    alert_rules: list[AlertRule]
+    ingest: MeasurementIngestService
+
+
+def build_container(config: Settings, source: ScaleSource | None = None) -> AppContainer:
+    engine = create_db_engine(config.database_url)
+    init_schema(engine)
+    session_factory = create_session_factory(engine)
+    settings_store = SettingsStore(session_factory)
+    bus = LiveBus()
+    ingest = MeasurementIngestService(
+        source=source or create_scale_source(config),
+        recorder=MeasurementRecorder(session_factory, settings_store),
+        bus=bus,
+        settings_store=settings_store,
+        guard=_seeded_guard(session_factory, timedelta(minutes=config.dedup_window_minutes)),
+    )
+    return AppContainer(
+        config=config,
+        session_factory=session_factory,
+        settings_store=settings_store,
+        bus=bus,
+        calculator=get_calculator(config.body_composition_calculator),
+        alert_rules=load_rules(),
+        ingest=ingest,
+    )
+
+
+def create_scale_source(config: Settings) -> ScaleSource:
+    if config.scale_source is ScaleSourceKind.BLE:
+        from akilli_tarti.scale.ble_source import BleScaleSource
+
+        return BleScaleSource(config.ble_scanning_mode)
+    return FakeScaleSource(config.fake_scale_mac, config.fake_measurement_interval_seconds)
+
+
+def _seeded_guard(session_factory: sessionmaker[Session], window: timedelta) -> DuplicateGuard:
+    guard = DuplicateGuard(window)
+    with session_factory() as session:
+        guard.seed(MeasurementRepository(session).recent_packet_keys(datetime.now() - window))
+    return guard

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block charts %}{% include "_chart_scripts.html" %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Analiz</h1>
+  <a id="report-link" class="button secondary" href="/panel/report">Yazdırılabilir rapor</a>
+</div>
+
+{% include "_filters.html" %}
+
+<div id="analytics-empty" class="empty" hidden>Bu profil için seçilen aralıkta ölçüm yok.</div>
+
+<section id="summary-cards" class="stat-grid"></section>
+
+<div class="two-col">
+  <section class="card" id="goal-card"></section>
+  <section class="card" id="alerts-card"></section>
+</div>
+
+<section class="card">
+  <h2>Kilo, 7 günlük ortalama ve hedef</h2>
+  <div class="chart-box"><canvas id="weight-chart"></canvas></div>
+</section>
+<div class="two-col">
+  <section class="card">
+    <h2>BMI</h2>
+    <div class="chart-box"><canvas id="bmi-chart"></canvas></div>
+  </section>
+  <section class="card">
+    <h2>Haftalık ortalama</h2>
+    <div class="chart-box"><canvas id="weekly-chart"></canvas></div>
+  </section>
+</div>
+<section class="card" id="fat-section">
+  <h2>Vücut yağ oranı <span class="tag-estimate">tahmini</span></h2>
+  <div class="chart-box"><canvas id="fat-chart"></canvas></div>
+</section>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block charts %}{% include "_chart_scripts.html" %}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Profilleri karşılaştır</h1></div>
+
+<div class="filters card">
+  <div>
+    <span class="muted">Profiller:</span>
+    <div id="compare-profiles" class="chips"></div>
+  </div>
+  <div class="segmented" role="group" aria-label="Gösterim">
+    <button type="button" data-mode="absolute" class="active">Mutlak kilo</button>
+    <button type="button" data-mode="percent">Başlangıca göre %</button>
+  </div>
+  <div class="range-presets" role="group" aria-label="Zaman aralığı">
+    <button type="button" data-range="30">30G</button>
+    <button type="button" data-range="90">90G</button>
+    <button type="button" data-range="365">1Y</button>
+    <button type="button" data-range="all">Tümü</button>
+  </div>
+  <label>Başlangıç <input id="filter-start" type="date"></label>
+  <label>Bitiş <input id="filter-end" type="date"></label>
+</div>
+
+<section class="card">
+  <div class="chart-box tall"><canvas id="compare-chart"></canvas></div>
+  <p id="compare-empty" class="empty" hidden>Karşılaştırmak için en az bir profil seçin.</p>
+</section>
+{% endblock %}

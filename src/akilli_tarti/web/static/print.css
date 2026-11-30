@@ -1,0 +1,75 @@
+@page {
+  size: A4;
+  margin: 14mm 12mm;
+}
+
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f2f3f5;
+  --text: #000000;
+  --muted: #555555;
+  --border: #cccccc;
+  color-scheme: light;
+}
+
+body {
+  background: #fff;
+  color: #000;
+  font-size: 11pt;
+}
+
+.no-print,
+.topbar,
+.toasts,
+dialog {
+  display: none !important;
+}
+
+.container {
+  max-width: none;
+  padding: 0;
+}
+
+.report {
+  border: 0;
+  padding: 0;
+  gap: 14px;
+}
+
+.report-head h1 {
+  font-size: 18pt;
+}
+
+.chart-box {
+  height: 230px;
+}
+
+.avoid-break,
+.stat,
+.data-table tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.data-table {
+  font-size: 9pt;
+}
+
+.data-table thead {
+  display: table-header-group;
+}
+
+.data-table th,
+.data-table td {
+  padding: 4px 6px;
+}
+
+.stat-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}

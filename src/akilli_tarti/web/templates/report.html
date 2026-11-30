@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block charts %}{% include "_chart_scripts.html" %}{% endblock %}
+{% block content %}
+<div class="page-head no-print">
+  <h1>Rapor</h1>
+  <button id="print-button" class="button" type="button">Yazdır / PDF olarak kaydet</button>
+</div>
+
+<article class="report">
+  <header class="report-head">
+    <div>
+      <h1 id="report-title">Kilo Takip Raporu</h1>
+      <p id="report-subtitle" class="muted"></p>
+    </div>
+    <p id="report-generated" class="muted"></p>
+  </header>
+
+  <section class="report-section">
+    <h2>Özet</h2>
+    <div id="report-summary" class="stat-grid compact"></div>
+    <p id="report-goal"></p>
+  </section>
+
+  <section class="report-section avoid-break">
+    <h2>Kilo grafiği</h2>
+    <div class="chart-box"><canvas id="report-weight-chart"></canvas></div>
+  </section>
+
+  <section class="report-section avoid-break">
+    <h2>BMI grafiği</h2>
+    <div class="chart-box"><canvas id="report-bmi-chart"></canvas></div>
+  </section>
+
+  <section class="report-section">
+    <h2>Ölçümler</h2>
+    <table class="data-table">
+      <thead>
+        <tr><th>Tarih</th><th>Ağırlık</th><th>BMI</th><th>Yağ (tahmini)</th><th>Etiketler</th><th>Not</th></tr>
+      </thead>
+      <tbody id="report-rows"></tbody>
+    </table>
+  </section>
+  <p class="muted small">Yağ oranı, tartının ölçtüğü direnç değerinden genel bir BIA formülüyle tahmin edilmiştir; tıbbi tanı amacıyla kullanılmamalıdır.</p>
+</article>
+{% endblock %}

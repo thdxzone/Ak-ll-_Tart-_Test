@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <h1>Canlı Ölçüm</h1>
+  <div class="actions">
+    <span id="source-status" class="pill">Tartı kapalı</span>
+    <button id="scan-toggle" class="button" type="button">Tartıyı başlat</button>
+  </div>
+</div>
+
+<section class="live-panel card">
+  <div id="live-state" class="state-pill state-waiting">Bekleniyor</div>
+  <div class="live-weight" id="live-weight-box">
+    <span id="live-weight">--.-</span>
+    <span id="live-unit" class="live-unit">kg</span>
+  </div>
+  <p id="live-hint" class="muted">Tartıya çıkın; ölçüm kesinleşince otomatik kaydedilir.</p>
+  <dl class="live-details">
+    <div><dt>Direnç</dt><dd id="live-resistance">—</dd></div>
+    <div><dt>Tartı MAC</dt><dd id="live-mac">—</dd></div>
+    <div><dt>Sinyal (RSSI)</dt><dd id="live-rssi">—</dd></div>
+    <div><dt>Sıra no</dt><dd id="live-seq">—</dd></div>
+    <div><dt>Tartı tipi</dt><dd id="live-type">—</dd></div>
+  </dl>
+</section>
+
+<section class="card" id="last-saved" hidden>
+  <h2>Son kaydedilen ölçüm</h2>
+  <div id="last-saved-body"></div>
+</section>
+{% endblock %}

@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f6fe4">
+  <title>Akıllı Tartı</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚖️%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/mobile.css">
+</head>
+<body>
+<div class="phone">
+  <header class="m-header">
+    <button id="profile-chip" class="profile-chip" type="button" aria-label="Profil değiştir">
+      <span id="chip-avatar" class="avatar">👤</span>
+      <span class="chip-text"><small>Merhaba</small><strong id="chip-name">Profil seç</strong></span>
+      <span class="chev">▾</span>
+    </button>
+    <span id="offline-banner" class="offline" hidden>Bağlantı yok</span>
+  </header>
+
+  <main class="m-main">
+    <!-- TARTI -->
+    <section id="tab-scale" class="tab">
+      <div data-view="idle" class="view">
+        <div id="last-card" class="card last-card"></div>
+        <button id="start-button" class="start-button" type="button">
+          <span class="start-icon">⚖️</span>
+          <span>Tartıyı Başlat</span>
+        </button>
+        <p class="hint">Butona bastıktan sonra çıplak ayakla tartıya çıkın.</p>
+      </div>
+
+      <div data-view="scanning" class="view" hidden>
+        <div class="scan-ring" id="scan-ring">
+          <div class="scan-inner">
+            <span id="scan-weight" class="scan-weight">--,-</span>
+            <span id="scan-unit" class="scan-unit">kg</span>
+          </div>
+        </div>
+        <p id="scan-label" class="scan-label">Tartıya çıkın…</p>
+        <p class="hint">Ölçüm kesinleşene kadar kıpırdamadan durun.</p>
+        <button id="cancel-button" class="button ghost" type="button">Vazgeç</button>
+      </div>
+
+      <div data-view="result" class="view" hidden>
+        <div class="result-head card">
+          <p id="result-time" class="muted small"></p>
+          <div class="result-weight"><span id="result-weight">--,-</span><span id="result-unit">kg</span></div>
+          <p id="result-owner" class="small"></p>
+          <div id="result-chips" class="chips"></div>
+        </div>
+        <div id="result-suggestion" class="card banner" hidden></div>
+        <div class="card">
+          <h3>Haftalık ortalama</h3>
+          <div class="chart-box"><canvas id="result-chart"></canvas></div>
+        </div>
+        <div id="result-goal" class="card" hidden></div>
+        <div class="card">
+          <h3>Analiz</h3>
+          <ul id="result-analysis" class="analysis"></ul>
+        </div>
+        <button id="done-button" class="button primary block" type="button">Tamam</button>
+      </div>
+
+      <div data-view="failed" class="view" hidden>
+        <div class="card center">
+          <div class="big-emoji">😕</div>
+          <h3 id="failed-title">Ölçüm alınamadı</h3>
+          <p id="failed-message" class="muted"></p>
+        </div>
+        <button id="retry-button" class="button primary block" type="button">Tekrar dene</button>
+        <button id="failed-back" class="button ghost block" type="button">Ana ekran</button>
+      </div>
+    </section>
+
+    <!-- GEÇMİŞ -->
+    <section id="tab-history" class="tab" hidden>
+      <div id="history-ranges" class="segmented" role="group" aria-label="Gruplama"></div>
+      <div id="history-summary" class="summary-row"></div>
+      <div class="card">
+        <div class="chart-box tall"><canvas id="history-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <h3 id="periods-title">Haftalar</h3>
+        <ul id="history-periods" class="list"></ul>
+        <button id="periods-more" class="button ghost block more-button" type="button" hidden></button>
+      </div>
+      <div class="card">
+        <h3>Son ölçümler</h3>
+        <ul id="history-recent" class="list"></ul>
+        <button id="recent-more" class="button ghost block more-button" type="button" hidden></button>
+      </div>
+      <p id="history-empty" class="empty" hidden>Henüz ölçüm yok.</p>
+    </section>
+
+    <!-- PROFİL -->
+    <section id="tab-profile" class="tab" hidden>
+      <div class="card">
+        <h3>Profiller</h3>
+        <ul id="profile-list" class="list"></ul>
+        <button id="add-profile" class="button ghost block" type="button">+ Profil ekle</button>
+      </div>
+      <div class="card">
+        <h3>Birim</h3>
+        <div id="unit-switch" class="segmented" role="group" aria-label="Birim">
+          <button type="button" data-unit="kg">kg</button>
+          <button type="button" data-unit="lb">lb</button>
+        </div>
+      </div>
+      <p class="center small"><a href="/panel">Gelişmiş panel →</a></p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button type="button" data-tab="scale" class="active"><span>⚖️</span>Tartı</button>
+    <button type="button" data-tab="history"><span>📈</span>Geçmiş</button>
+    <button type="button" data-tab="profile"><span>👤</span>Profil</button>
+  </nav>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+</div>
+
+<dialog id="profile-picker" class="sheet">
+  <form method="dialog">
+    <h3>Kim tartılıyor?</h3>
+    <ul id="picker-list" class="list"></ul>
+    <button class="button ghost block" value="cancel">Kapat</button>
+  </form>
+</dialog>
+
+<dialog id="profile-sheet" class="sheet">
+  <form id="profile-form">
+    <h3 data-role="title">Profil</h3>
+    <label>Profil adı <input name="nickname" required maxlength="50" placeholder="örn. Ben, Annem"></label>
+    <div class="field">
+      <span>Cinsiyet</span>
+      <div class="segmented" role="radiogroup">
+        <label><input type="radio" name="gender" value="male" required> Erkek</label>
+        <label><input type="radio" name="gender" value="female"> Kadın</label>
+      </div>
+    </div>
+    <div class="two">
+      <label>Doğum tarihi <input name="birth_date" type="date" required></label>
+      <label>Boy (cm) <input name="height_cm" type="number" min="50" max="250" step="1" required inputmode="numeric"></label>
+    </div>
+    <div class="field">
+      <span>İkon</span>
+      <div id="icon-choices" class="icon-choices"></div>
+    </div>
+    <div class="two">
+      <label>Hedef
+        <select name="goal_direction">
+          <option value="">Yok</option>
+          <option value="lose">Kilo ver</option>
+          <option value="gain">Kilo al</option>
+          <option value="maintain">Koru</option>
+        </select>
+      </label>
+      <label>Hedef kilo (<span data-role="unit">kg</span>) <input name="goal_target" type="number" step="0.1" min="1" inputmode="decimal"></label>
+    </div>
+    <p class="form-error" data-role="error" hidden></p>
+    <button type="submit" class="button primary block">Kaydet</button>
+    <button type="button" class="button ghost block" data-role="cancel">Vazgeç</button>
+    <button type="button" class="button danger-text block" data-role="delete" hidden>Profili sil</button>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog" class="sheet">
+  <form method="dialog">
+    <h3 data-role="title"></h3>
+    <p data-role="message"></p>
+    <label class="check" data-role="checkbox-row" hidden>
+      <input type="checkbox" data-role="checkbox"> <span data-role="checkbox-label"></span>
+    </label>
+    <button value="confirm" class="button danger block" data-role="confirm">Onayla</button>
+    <button value="cancel" class="button ghost block">Vazgeç</button>
+  </form>
+</dialog>
+
+{% include "_chart_scripts.html" %}
+<script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

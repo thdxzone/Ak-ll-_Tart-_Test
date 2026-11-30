@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title }} · Akıllı Tartı</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚖️%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/print.css" media="print">
+</head>
+<body>
+  <header class="topbar no-print">
+    <a class="brand" href="/panel">⚖️ <span>Akıllı Tartı · Panel</span></a>
+    <nav class="nav">
+      {% for item in nav %}
+      <a href="{{ item.path }}" {% if item.path == page.path %}class="active" aria-current="page"{% endif %}>{{ item.title }}</a>
+      {% endfor %}
+    </nav>
+    <div class="topbar-tools">
+      <a href="/" class="link-button">📱 Mobil görünüm</a>
+      <label class="active-profile">
+        <span>Aktif profil</span>
+        <select id="active-profile-select" aria-label="Aktif profil"></select>
+      </label>
+      <button id="notif-button" class="icon-button" type="button" aria-label="Bildirimler" aria-expanded="false">
+        🔔<span id="notif-count" class="badge" hidden></span>
+      </button>
+    </div>
+    <section id="notif-panel" class="notif-panel" hidden aria-label="Bildirimler"></section>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <dialog id="confirm-dialog" class="dialog">
+    <form method="dialog">
+      <h3 data-role="title"></h3>
+      <p data-role="message"></p>
+      <label class="checkbox" data-role="checkbox-row" hidden>
+        <input type="checkbox" data-role="checkbox"> <span data-role="checkbox-label"></span>
+      </label>
+      <div class="dialog-actions">
+        <button value="cancel" class="button secondary">Vazgeç</button>
+        <button value="confirm" class="button danger" data-role="confirm">Onayla</button>
+      </div>
+    </form>
+  </dialog>
+
+  {% block charts %}{% endblock %}
+  <script type="module" src="/static/js/{{ page.template | replace('.html', '.js') }}"></script>
+</body>
+</html>
