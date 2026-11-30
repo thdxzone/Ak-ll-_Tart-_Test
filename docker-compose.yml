@@ -5,7 +5,6 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      - SERVICE_FQDN_APP_8000
       - DATABASE_URL=${DATABASE_URL:?Coolify PostgreSQL bağlantı adresini girin}
       - SECRET_KEY=${SECRET_KEY:?Uzun ve rastgele bir değer girin}
       - SCALE_SOURCE=${SCALE_SOURCE:-ble}
@@ -15,8 +14,9 @@ services:
     volumes:
       # Sunucudaki BlueZ'ye D-Bus üzerinden erişim (SCALE_SOURCE=ble için)
       - /var/run/dbus:/var/run/dbus
-    expose:
-      - "8000"
+    ports:
+      # Sunucu IP'si üzerinden doğrudan erişim: http://<sunucu-ip>:8068
+      - "${APP_PORT:-8068}:8000"
     networks:
       - default
       # Coolify'ın veritabanlarının bulunduğu ağ; PostgreSQL'in internal adresine buradan ulaşılır
