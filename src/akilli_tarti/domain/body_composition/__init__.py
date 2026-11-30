@@ -18,6 +18,8 @@ class BodyMeasurementInput:
 class BodyComposition:
     fat_free_mass_kg: float
     body_fat_percent: float
+    body_water_percent: float | None = None
+    skeletal_muscle_kg: float | None = None
 
 
 class BodyCompositionCalculator(Protocol):

@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 DEFAULT_SESSION_SECONDS = 90
 
 
+class ScannerBusyError(RuntimeError):
+    """Tartı şu an başka bir hesabın oturumunda."""
+
+
 class ScanState(StrEnum):
     IDLE = "idle"
     SCANNING = "scanning"
@@ -58,6 +62,7 @@ class MeasurementIngestService:
         self._clock = clock
         self._seen_scales: dict[str, SeenScale] = {}
         self._session: asyncio.Task[None] | None = None
+        self._session_account_id: int | None = None
 
     @property
     def source_name(self) -> str:
@@ -70,13 +75,21 @@ class MeasurementIngestService:
     def seen_scales(self) -> list[SeenScale]:
         return sorted(self._seen_scales.values(), key=lambda scale: scale.last_seen_at, reverse=True)
 
-    def start_session(self, timeout_seconds: float = DEFAULT_SESSION_SECONDS) -> None:
+    def start_session(self, account_id: int, timeout_seconds: float = DEFAULT_SESSION_SECONDS) -> None:
         if self.is_scanning:
-            return
-        self._session = asyncio.create_task(self._run_session(timeout_seconds), name="scale-session")
+            if self._session_account_id == account_id:
+                return
+            raise ScannerBusyError("Tartı şu an başka biri tarafından kullanılıyor. Birazdan tekrar deneyin.")
+        self._session_account_id = account_id
+        self._session = asyncio.create_task(
+            self._run_session(account_id, timeout_seconds), name=f"scale-session-{account_id}"
+        )
 
-    async def stop_session(self) -> None:
+    async def stop_session(self, account_id: int | None = None) -> None:
+        """Oturumu durdurur; `account_id` verilirse yalnızca o hesabın oturumunu."""
         if not self.is_scanning or self._session is None:
+            return
+        if account_id is not None and account_id != self._session_account_id:
             return
         self._session.cancel()
         try:
@@ -84,26 +97,28 @@ class MeasurementIngestService:
         except asyncio.CancelledError:
             pass
 
-    async def _run_session(self, timeout_seconds: float) -> None:
-        self._publish_scan(ScanState.SCANNING)
+    async def _run_session(self, account_id: int, timeout_seconds: float) -> None:
+        self._publish_scan(account_id, ScanState.SCANNING)
         try:
             async with asyncio.timeout(timeout_seconds):
                 async with aclosing(self._source.advertisements()) as advertisements:
                     async for advertisement in advertisements:
-                        if self.handle(advertisement) is not None:
-                            self._publish_scan(ScanState.DONE)
+                        if self.handle(advertisement, account_id) is not None:
+                            self._publish_scan(account_id, ScanState.DONE)
                             return
-            self._publish_scan(ScanState.ERROR, "Tartı kaynağı beklenmedik şekilde kapandı")
+            self._publish_scan(account_id, ScanState.ERROR, "Tartı kaynağı beklenmedik şekilde kapandı")
         except TimeoutError:
-            self._publish_scan(ScanState.TIMEOUT, "Süre doldu, kesin ölçüm alınamadı")
+            self._publish_scan(account_id, ScanState.TIMEOUT, "Süre doldu, kesin ölçüm alınamadı")
         except asyncio.CancelledError:
-            self._publish_scan(ScanState.CANCELLED)
+            self._publish_scan(account_id, ScanState.CANCELLED)
             raise
         except Exception as error:  # noqa: BLE001 - adaptör hataları platforma göre değişir; kullanıcıya gösterilir
             logger.exception("Tartı taraması başarısız")
-            self._publish_scan(ScanState.ERROR, str(error) or type(error).__name__)
+            self._publish_scan(account_id, ScanState.ERROR, str(error) or type(error).__name__)
+        finally:
+            self._session_account_id = None
 
-    def handle(self, advertisement: Advertisement) -> RecordedMeasurement | None:
+    def handle(self, advertisement: Advertisement, account_id: int) -> RecordedMeasurement | None:
         """Paketi işler; yeni bir kesin ölçüm kaydedildiyse onu döner."""
         try:
             packet = parse_packet(advertisement.raw)
@@ -111,21 +126,21 @@ class MeasurementIngestService:
             logger.debug("Paket atlandı: %s", error)
             return None
         now = self._clock().replace(microsecond=0)
-        settings = self._settings_store.get()
-        is_accepted = settings.accepts_mac(packet.mac)
+        is_accepted = self._settings_store.server().accepts_mac(packet.mac)
         self._seen_scales[packet.mac] = SeenScale(packet.mac, now, advertisement.rssi, not is_accepted)
         if not is_accepted:
             return None
-        self._bus.publish("reading", _reading_payload(packet, advertisement.rssi, now))
+        self._bus.publish(account_id, "reading", _reading_payload(packet, advertisement.rssi, now))
         if not (packet.is_locked and self._guard.register(packet.mac, packet.sequence_no, now)):
             return None
-        recorded = self._recorder.record(packet, now)
+        recorded = self._recorder.record(packet, now, account_id)
         logger.info("Ölçüm kaydedildi (id=%s)", recorded.measurement_id)
-        self._bus.publish("measurement_saved", asdict(recorded))
+        self._bus.publish(account_id, "measurement_saved", asdict(recorded))
         return recorded
 
-    def _publish_scan(self, state: ScanState, message: str = "") -> None:
+    def _publish_scan(self, account_id: int, state: ScanState, message: str = "") -> None:
         self._bus.publish(
+            account_id,
             "scan_status",
             {"source": self._source.name, "state": state.value, "message": message, "at": self._clock()},
         )

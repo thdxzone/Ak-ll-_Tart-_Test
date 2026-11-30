@@ -1,161 +1,149 @@
 # Akıllı Tartı
 
-BLE yayını yapan akıllı tartıdan ölçümleri **pasif olarak** (bağlantı/eşleştirme yapmadan) okur,
-kullanıcı profilleriyle eşleştirir, geçmiş, analiz ve rapor ekranlarında gösterir.
+BLE yayını yapan akıllı tartıdan ölçümleri **pasif olarak** (bağlantı/eşleştirme yapmadan) okur.
+Kişiler kendi hesaplarıyla girer, ailesi için profil açar, tartılır; geçmiş ve analizlerini görür.
 
-- Backend: Python 3.11+, FastAPI, SQLAlchemy 2 (SQLite varsayılan, PostgreSQL'e hazır)
+- Backend: Python 3.11+, FastAPI, SQLAlchemy 2 (yerelde SQLite, sunucuda PostgreSQL)
 - BLE: `bleak` ile reklam (advertising) paketleri dinlenir
-- Arayüz: Jinja2 + vanilla JS (ES modülleri), build adımı yok; grafikler Chart.js (CDN)
-- Canlı ölçüm: Server-Sent Events (`/api/live`)
+- Arayüz: Jinja2 + vanilla JS, build adımı yok; grafikler Chart.js (CDN)
+- Canlı ölçüm: Server-Sent Events (`/api/live`), hesaba özel
 
-## Kurulum
+## Ekranlar
+
+- **`/`**: Mobil görünüm (telefon çerçevesi). Giriş / hesap oluşturma, Tartı, Geçmiş, Profil.
+- **`/panel`**: Masaüstü panel (giriş gerekir). Geçmiş tablosu, analiz, karşılaştırma, rapor, ayarlar.
+
+## Hesaplar
+
+- Hesap oluşturmak için **ad, doğum tarihi, kilo ve 4–6 haneli PIN** yeterli.
+  Boy ve cinsiyet isteğe bağlıdır; girilirse VKİ ve vücut analizi hesaplanır.
+- Girilen kilo ilk ölçüm olarak kaydedilir.
+- Her hesabın profilleri, ölçümleri ve ayarları ayrıdır.
+  Canlı ölçüm olayları da yalnızca ölçümü başlatan hesaba gider.
+- Art arda 5 hatalı PIN girilirse o isimle giriş 5 dakika kilitlenir.
+- Oturum imzalı çerezle tutulur (`SECRET_KEY`).
+
+## Yerel kurulum
 
 ```bash
 python -m venv .venv
-# Windows
-.venv\Scripts\activate
-# Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt     # projeyi de editable kurar (-e .)
-copy .env.example .env              # Linux: cp .env.example .env
-```
-
-## Çalıştırma
-
-### Fake modda (tartı olmadan)
-
-`.env` içinde `SCALE_SOURCE=fake` (varsayılan) iken:
-
-```bash
+.venv\Scripts\activate          # Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+copy .env.example .env           # Linux: cp .env.example .env
 python -m akilli_tarti
 ```
 
-Tarayıcıda <http://127.0.0.1:8000> adresini açın. `FakeScaleSource` her
-`FAKE_MEASUREMENT_INTERVAL_SECONDS` saniyede bir ölçüm simüle eder: önce yükselen
-kilitsiz paketler (“Ölçülüyor…”), sonra 4 kez tekrarlanan kilitli paket (“Kesinleşti”).
-Tekrarlar tekrar kontrolüne takılır ve ölçüm yalnızca bir kez kaydedilir.
+Tarayıcıda <http://127.0.0.1:8000> adresini açıp hesap oluşturun.
 
-İlk iş olarak **Profiller** ekranından bir profil oluşturun. İlk profil otomatik olarak aktif olur.
+- `SCALE_SOURCE=fake`: Tartı olmadan simülasyon. "Tartıyı başlat" denince sahte bir ölçüm gelir.
+- `SCALE_SOURCE=ble`: Bilgisayarın Bluetooth'u gerçek tartıyı dinler.
 
-### Gerçek tartıyla
-
-```env
-SCALE_SOURCE=ble
-BLE_SCANNING_MODE=passive
-```
+Örnek veriyle hazır bir hesap oluşturmak için (sentetik veri):
 
 ```bash
-python -m akilli_tarti
+python -m akilli_tarti.demo_data --name Deneme --pin 1234 --gender male \
+    --birth-date 2000-01-01 --height 170 --current-kg 68 --weeks 8
 ```
 
-Tartıya çıkın. **Ayarlar → Görülen tartılar** listesinde tartının MAC adresi görünür.
-Ortamda birden fazla tartı varsa yalnızca kendi tartınızı işaretleyip kaydedin.
+Testler: `pytest`
 
-### Testler
+## Coolify ile yerel sunucuda yayın
 
-```bash
-pytest
-```
+Senaryo: Ortak bir tartı sunucunun (veya Bluetooth'lu bir Linux makinenin) yanında durur.
+Kullanıcılar telefonlarından siteye girer, "Tartıyı başlat"a basıp tartıya çıkar.
+Aynı anda tek kişi tartılabilir; o sırada başlatmak isteyen kişi "Tartı şu an kullanılıyor" uyarısı alır.
 
-## Bluetooth notları
+1. **Kodu GitHub'a gönderin** (özel depo):
+   ```bash
+   git remote add origin git@github.com:<kullanıcı>/akilli-tarti.git
+   git push -u origin main
+   ```
+2. **PostgreSQL:** Coolify → *New Resource → Database → PostgreSQL* ile veritabanı oluşturun.
+   "Internal URL"i (`postgres://...`) kopyalayın. Uygulama bu adresi kendisi `postgresql+psycopg://` biçimine çevirir.
+3. **Uygulama:** *New Resource → Private Repository (GitHub App)* ile depoyu seçin.
+   Build pack olarak **Docker Compose** seçin (`docker-compose.yml` kökte).
+4. **Ortam değişkenleri** (Coolify → Environment Variables):
+
+   | Değişken | Değer |
+   |---|---|
+   | `DATABASE_URL` | 2. adımdaki PostgreSQL adresi |
+   | `SECRET_KEY` | Uzun rastgele bir değer, örn. `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `SCALE_SOURCE` | `ble` (gerçek tartı) veya `fake` (deneme) |
+   | `BLE_SCANNING_MODE` | `active` (önerilen; BlueZ pasif mod için deneysel özellik ister) |
+   | `SESSION_COOKIE_SECURE` | Site HTTPS ile açılıyorsa `true` |
+
+5. **Alan adı:** Coolify'da servise bir domain veya yerel adres atayıp *Deploy* deyin.
+   Tablolar ilk açılışta otomatik oluşturulur.
+
+### Sunucuda Bluetooth
+
+- Sunucu Linux olmalı, Bluetooth adaptörü takılı olmalı ve `bluetoothd` çalışmalı (`systemctl status bluetooth`).
+- Container, sunucunun BlueZ servisine `/var/run/dbus` bağlaması üzerinden erişir. Bu bağlama `docker-compose.yml` içinde hazır.
+- "Tartıyı başlat" sonrası hata alınırsa sırayla kontrol edin:
+  1. Adaptör açık mı: `bluetoothctl show` çıktısında `Powered: yes` olmalı.
+  2. Container root olarak çalışıyor mu: BlueZ'nin D-Bus politikası root'a izin verir.
+  3. AppArmor/SELinux D-Bus erişimini engelliyor olabilir.
+- Tartıyı sunucudan en fazla birkaç metre uzağa koyun.
+- Panel → Ayarlar → "Görülen tartılar" listesinden sadece kendi tartınızı seçin; komşu tartılar dinlenmez.
+
+## Bluetooth notları (yerel)
 
 ### Windows (10/11)
 
-- Bilgisayarın Bluetooth LE destekli bir adaptörü olmalı ve Bluetooth açık olmalı.
-- Tartıyı Windows'un “Bluetooth cihazı ekle” ekranından **eşleştirmeyin**. Uygulama yalnızca yayınları dinler.
-- `BLE_SCANNING_MODE=passive` WinRT üzerinde doğrudan çalışır. Paket gelmiyorsa `active` deneyin;
-  bu modda da cihaza bağlanılmaz, yalnızca tarama isteği (scan request) gönderilir.
-- Bazı USB dongle'lar WinRT BLE API'si ile sorun çıkarabilir. Dahili adaptörü veya
-  Windows'un tanıdığı bir BLE 4.0+ dongle'ı kullanın.
+- BLE destekli bir adaptör gerekir.
+- Tartıyı Windows ayarlarından **eşleştirmeyin**.
+- `BLE_SCANNING_MODE=passive` WinRT'de doğrudan çalışır. Paket gelmezse `active` deneyin.
 
 ### Linux (BlueZ)
 
-- BlueZ 5.56+ önerilir. Servisin çalıştığını `systemctl status bluetooth` ile kontrol edin.
-- `passive` mod için BlueZ'nin AdvertisementMonitor özelliği gerekir. Bu özellik bazı dağıtımlarda deneyseldir:
-  `/lib/systemd/system/bluetooth.service` içinde `ExecStart=.../bluetoothd --experimental`
-  ekleyip `sudo systemctl daemon-reload && sudo systemctl restart bluetooth` çalıştırın.
-  Uygulama, pasif taramada yalnızca `0xC0` ile başlayan üretici verisini süzen bir desen (or_pattern) kullanır.
-- Pasif mod çalışmazsa `BLE_SCANNING_MODE=active` kullanın.
-- Kullanıcının BlueZ'ye D-Bus erişimi olmalıdır; gerekirse kullanıcıyı `bluetooth` grubuna ekleyin.
-- BlueZ, bir cihazın önceki yayınlarındaki üretici verisini biriktirir. `BleScaleSource` her cihaz için
-  yalnızca yeni gelen paketleri işler.
+- BlueZ 5.56+ önerilir.
+- `passive` mod BlueZ AdvertisementMonitor (`bluetoothd --experimental`) gerektirir. Gerekmiyorsa `active` kullanın.
 
-## Tartı protokolü
+## Tartı protokolü ve kayıt kuralları
 
-Tartı, 0xFF (manufacturer specific data) alanında 15 bayt gönderir. `bleak` ilk 2 baytı
-little-endian `company_id` olarak ayırdığı için paket şöyle geri birleştirilir:
-`raw = company_id.to_bytes(2, "little") + payload` (`scale/packet.py::join_manufacturer_data`).
-Ayrıştırıcı (`parse_packet`) saf bir fonksiyondur ve BLE'den bağımsız olarak test edilir.
+- 0xFF manufacturer data'da 15 bayt gelir. `bleak` ilk 2 baytı little-endian `company_id` olarak ayırdığı için paket şöyle geri birleştirilir:
+  `raw = company_id.to_bytes(2, "little") + payload` (`scale/packet.py`).
+- Yalnızca kilitli (Bit0 = 1) paketler kaydedilir. Kilitsiz paketler sadece ölçüm ekranında görünür.
+- Aynı **MAC + sıra no**, `DEDUP_WINDOW_MINUTES` (10 dk) içinde tekrar gelirse yeni ölçüm sayılmaz.
+  Sıra no 255'ten sonra başa döndüğü için kalıcı unique kısıt kullanılmaz.
+- Ağırlık kg olarak saklanır; tartının gönderdiği değer ve birim ayrıca tutulur.
 
-Kayıt kuralları:
+## Vücut analizi (tahmini)
 
-- Yalnızca kilitli (Bit0 = 1) paketler kaydedilir. Kilitsiz paketler sadece canlı ekranda gösterilir.
-- Tekrar kontrolü: aynı **MAC + sıra no**, `DEDUP_WINDOW_MINUTES` (varsayılan 10 dk) içinde tekrar gelirse
-  yeni ölçüm sayılmaz. Sıra no 1 bayttır ve 255'ten sonra başa döner, bu yüzden kontrol kalıcı bir
-  unique kısıt yerine zaman penceresiyle yapılır. Pencere, yeniden başlatmada son kayıtlardan yüklenir.
-- Ağırlık DB'de kg olarak saklanır; tartının gönderdiği değer ve birim ayrıca tutulur
-  (`original_value`, `original_unit`; st:lb için toplam pound).
+Tartı sadece ağırlık ve tek frekanslı direnç (Ω) gönderir. Diğer değerler literatürdeki denklemlerle **tahmin** edilir:
+
+| Değer | Kaynak | Gerekenler |
+|---|---|---|
+| VKİ | WHO | kilo, boy |
+| Vücut yağı, yağsız kütle | Sun ve ark. 2003 (NHANES III) | direnç, boy, kilo, cinsiyet |
+| Vücut suyu | Sun ve ark. 2003 | direnç, boy, kilo, cinsiyet |
+| İskelet kası | Janssen ve ark. 2000 | direnç, boy, yaş, cinsiyet |
+| Bazal metabolizma | Mifflin-St Jeor 1990 | kilo, boy, yaş, cinsiyet |
+
+Kemik kütlesi, viseral yağ, protein ve metabolik yaş için tek dirençten güvenilir bir formül yoktur; bu değerler gösterilmez.
+Üreticinin formülü gelirse `domain/body_composition/calculators/` altına yeni bir sınıf ekleyip `BODY_COMPOSITION_CALCULATOR` ile seçmek yeterlidir.
 
 ## Mimari
 
 ```
 src/akilli_tarti/
-├── config.py            ortam değişkenleri (pydantic-settings)
-├── container.py         bağımlılıkların kurulduğu tek yer
-├── main.py              FastAPI uygulaması + arka plan dinleme görevi
-├── scale/               packet.py (saf parser), source.py (ScaleSource), ble_source.py, fake_source.py
-├── domain/              ORM modelleri, birimler, dedup, eşleştirme, BMI
-│   ├── body_composition/    BodyCompositionCalculator + calculators/
-│   ├── analytics/           eğilim, hareketli ortalama, özet, hedef hesapları
-│   └── alerts/              AlertRule + rules/
-├── repositories/        DB erişimi
-├── services/            ingest (paket → kayıt), recording, insights, export, settings_store, live_bus
-├── api/                 FastAPI router'ları
-└── web/                 templates/ + static/ (css, js)
+├── config.py, container.py, main.py
+├── scale/          packet.py (saf parser), source.py (ScaleSource), ble_source.py, fake_source.py
+├── domain/         modeller, birimler, dedup, eşleştirme, BMI, enerji,
+│                   body_composition/, analytics/, alerts/ (eklenti olarak genişler)
+├── repositories/   hesap bazlı DB erişimi
+├── services/       auth, accounts, ingest (tartı oturumu), recording, insights, export, settings_store, live_bus
+├── api/            auth, profiles, measurements, analytics, exports, settings, live, pages
+└── web/            templates/ + static/
 ```
 
-### Genişletme noktaları
-
-**Yeni uyarı kuralı:** `domain/alerts/rules/` altına bir dosya ekleyin. Başka bir koda dokunmanız
-gerekmez; modül otomatik bulunur. Parametreler Ayarlar ekranında kendiliğinden görünür.
-
-```python
-from akilli_tarti.domain.alerts import Alert, AlertRule, AlertSeverity, RuleParameter, register_rule
-
-@register_rule
-class WeeklyGainRule(AlertRule):
-    code = "weekly_gain"
-    title = "Haftalık artış"
-    parameters = (RuleParameter("threshold", "Eşik", 2.0, "kg"),)
-
-    def evaluate(self, history, params, now):
-        return []
-```
-
-**Yeni yağ oranı formülü** (örn. üretici formülü): `domain/body_composition/calculators/` altına
-`@register_calculator` ile işaretli bir sınıf ekleyin, `.env` içinde
-`BODY_COMPOSITION_CALCULATOR=<code>` ile seçin. Şu anki örnek: **Sun ve ark. 2003 (NHANES III)**.
-Bu formül yalnızca direnç (R), boy, kilo ve cinsiyet kullanır. Sonuçlar arayüzde “tahmini” etiketiyle gösterilir.
-
-**Yeni tartı kaynağı:** `ScaleSource` protokolünü (`name`, `advertisements()`) uygulayan bir sınıf
-yazıp `container.create_scale_source` içinde seçin.
-
-### PostgreSQL'e geçiş
-
-```env
-DATABASE_URL=postgresql+psycopg://kullanici:sifre@sunucu:5432/akilli_tarti
-```
-
-`pip install "psycopg[binary]"` gerekir. Tablolar ilk açılışta `create_all` ile oluşturulur.
-Şema değişikliklerinin canlı ortamda yönetilmesi gerekecekse Alembic eklenmelidir.
-Bağlantı bilgisini koda değil, ortam değişkenine yazın.
+Genişletme:
+- **Uyarı kuralı:** `domain/alerts/rules/` altına `@register_rule` ile işaretli sınıf ekleyin.
+- **Vücut analizi formülü:** `domain/body_composition/calculators/` altına `@register_calculator` ile işaretli sınıf ekleyin.
 
 ## Bilinen sınırlar
 
-- Uygulamada kimlik doğrulama yok. Yalnızca `127.0.0.1` üzerinde, aynı makineden kullanım için tasarlandı.
-- Chart.js ve eklentileri CDN'den yüklenir. İnternet erişimi olmayan ağlarda grafikler görünmez;
-  gerekirse dosyaları `web/static/vendor/` altına indirip şablondaki adresleri değiştirin.
-- Zaman damgaları sunucunun yerel saatiyle saklanır.
-- Uyarı ve bildirim metinlerindeki ağırlıklar her zaman kg cinsindendir.
-  Ekranlar ve grafikler Ayarlar'daki birimi (kg/lb) kullanır.
+- Şema değişiklikleri için henüz Alembic yok. Tablolar `create_all` ile oluşturulur; mevcut tablolarda kolon değişikliği gerekirse migration eklenmelidir.
+- PIN değiştirme ve şifre sıfırlama ekranı yok.
+- Tartı (MAC filtresi) ayarları tüm hesaplar için ortaktır ve şu an her giriş yapan kullanıcı değiştirebilir. Ayrı bir yönetici rolü eklenmeli.
+- Chart.js CDN'den yüklenir; internetsiz ağda grafikler görünmez.

@@ -9,11 +9,14 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from akilli_tarti.domain.enums import Gender, GoalDirection
 from akilli_tarti.domain.units import WeightUnit
+
+MANUAL_SCALE_MAC = "MANUAL"
 
 
 class Base(DeclarativeBase):
@@ -37,15 +40,27 @@ measurement_tags = Table(
 )
 
 
-class Profile(Base):
-    __tablename__ = "profiles"
+class Account(Base):
+    __tablename__ = "accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nickname: Mapped[str] = mapped_column(String(50), unique=True)
+    display_name: Mapped[str] = mapped_column(String(60))
+    login_name: Mapped[str] = mapped_column(String(60), unique=True)
+    pin_hash: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(default=datetime.now)
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+    __table_args__ = (UniqueConstraint("account_id", "nickname", name="uq_profiles_account_nickname"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    nickname: Mapped[str] = mapped_column(String(50))
     full_name: Mapped[str] = mapped_column(String(120))
-    gender: Mapped[Gender] = mapped_column(_enum_column(Gender))
+    gender: Mapped[Gender | None] = mapped_column(_enum_column(Gender))
     birth_date: Mapped[date]
-    height_cm: Mapped[float]
+    height_cm: Mapped[float | None]
     color: Mapped[str] = mapped_column(String(7))
     icon: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(default=datetime.now)
@@ -90,6 +105,7 @@ class Measurement(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
     profile_id: Mapped[int | None] = mapped_column(
         ForeignKey("profiles.id", ondelete="SET NULL")
     )

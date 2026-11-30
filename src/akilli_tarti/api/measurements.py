@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy.orm import Session
 
-from akilli_tarti.api.deps import ContainerDep, DateRangeDep, SessionDep, TagsQuery, require_profile
+from akilli_tarti.api.deps import AccountDep, ContainerDep, DateRangeDep, SessionDep, TagsQuery, require_profile
 from akilli_tarti.api.schemas import MeasurementPatch
 from akilli_tarti.domain.body_composition import BodyCompositionCalculator
 from akilli_tarti.domain.models import Measurement
@@ -16,6 +16,7 @@ router = APIRouter(prefix="/api", tags=["ölçümler"])
 @router.get("/measurements")
 def list_measurements(
     session: SessionDep,
+    account: AccountDep,
     container: ContainerDep,
     date_range: DateRangeDep,
     tags: TagsQuery,
@@ -23,18 +24,22 @@ def list_measurements(
     unassigned: bool = False,
 ) -> list[MeasurementView]:
     criteria = build_criteria(date_range, tags, profile_id, unassigned)
-    return load_views(session, criteria, container.calculator)
+    return load_views(session, account.id, criteria, container.calculator)
 
 
 @router.patch("/measurements/{measurement_id}")
 def update_measurement(
-    measurement_id: int, payload: MeasurementPatch, session: SessionDep, container: ContainerDep
+    measurement_id: int,
+    payload: MeasurementPatch,
+    session: SessionDep,
+    account: AccountDep,
+    container: ContainerDep,
 ) -> MeasurementView:
-    measurement = _require_measurement(session, measurement_id)
+    measurement = _require_measurement(session, account.id, measurement_id)
     changes = payload.model_dump(exclude_unset=True)
     if "profile_id" in changes and changes["profile_id"] != measurement.profile_id:
         if changes["profile_id"] is not None:
-            require_profile(session, changes["profile_id"])
+            require_profile(session, account.id, changes["profile_id"])
         measurement.profile_id = changes["profile_id"]
         measurement.is_verified = False
     if "note" in changes:
@@ -44,20 +49,22 @@ def update_measurement(
     if "is_verified" in changes:
         measurement.is_verified = bool(changes["is_verified"])
     session.commit()
-    profile = ProfileRepository(session).get(measurement.profile_id) if measurement.profile_id else None
+    profiles = ProfileRepository(session, account.id)
+    profile = profiles.get(measurement.profile_id) if measurement.profile_id else None
     return to_view(measurement, profile, container.calculator)
 
 
 @router.delete("/measurements/{measurement_id}", status_code=204)
-def delete_measurement(measurement_id: int, session: SessionDep) -> Response:
-    MeasurementRepository(session).delete(_require_measurement(session, measurement_id))
+def delete_measurement(measurement_id: int, session: SessionDep, account: AccountDep) -> Response:
+    measurement = _require_measurement(session, account.id, measurement_id)
+    MeasurementRepository(session, account.id).delete(measurement)
     session.commit()
     return Response(status_code=204)
 
 
 @router.get("/tags")
-def list_tags(session: SessionDep) -> list[str]:
-    return TagRepository(session).list_names()
+def list_tags(session: SessionDep, account: AccountDep) -> list[str]:
+    return TagRepository(session).names_used_by_account(account.id)
 
 
 def build_criteria(
@@ -73,17 +80,17 @@ def build_criteria(
 
 
 def load_views(
-    session: Session, criteria: MeasurementCriteria, calculator: BodyCompositionCalculator
+    session: Session, account_id: int, criteria: MeasurementCriteria, calculator: BodyCompositionCalculator
 ) -> list[MeasurementView]:
-    profiles = {profile.id: profile for profile in ProfileRepository(session).list_all()}
+    profiles = {profile.id: profile for profile in ProfileRepository(session, account_id).list_all()}
     return [
         to_view(m, profiles.get(m.profile_id) if m.profile_id else None, calculator)
-        for m in MeasurementRepository(session).find(criteria)
+        for m in MeasurementRepository(session, account_id).find(criteria)
     ]
 
 
-def _require_measurement(session: Session, measurement_id: int) -> Measurement:
-    measurement = MeasurementRepository(session).get(measurement_id)
+def _require_measurement(session: Session, account_id: int, measurement_id: int) -> Measurement:
+    measurement = MeasurementRepository(session, account_id).get(measurement_id)
     if measurement is None:
         raise HTTPException(404, "Ölçüm bulunamadı")
     return measurement

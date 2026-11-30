@@ -33,12 +33,12 @@ class MeasurementRecorder:
         self._session_factory = session_factory
         self._settings_store = settings_store
 
-    def record(self, packet: ScalePacket, measured_at: datetime) -> RecordedMeasurement:
-        settings = self._settings_store.get()
+    def record(self, packet: ScalePacket, measured_at: datetime, account_id: int) -> RecordedMeasurement:
+        settings = self._settings_store.account(account_id)
         weight_kg = round(packet.weight.to_kg(), 2)
         with self._session_factory.begin() as session:
-            profiles = ProfileRepository(session)
-            measurements = MeasurementRepository(session)
+            profiles = ProfileRepository(session, account_id)
+            measurements = MeasurementRepository(session, account_id)
             active = profiles.get(settings.active_profile_id) if settings.active_profile_id else None
             latest_weights = [
                 ProfileWeight(profile_id, measurement.weight_kg)

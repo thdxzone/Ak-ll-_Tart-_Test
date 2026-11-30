@@ -9,9 +9,9 @@ from akilli_tarti.domain.enums import Gender, GoalDirection
 class ProfileIn(BaseModel):
     nickname: str = Field(min_length=1, max_length=50)
     full_name: str = Field(min_length=1, max_length=120)
-    gender: Gender
+    gender: Gender | None = None
     birth_date: date
-    height_cm: float = Field(ge=50, le=250)
+    height_cm: float | None = Field(default=None, ge=50, le=250)
     color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
     icon: str = Field(min_length=1, max_length=16)
 

@@ -1,0 +1,19 @@
+# Coolify: "Docker Compose" build pack ile bu dosyayı kullanın.
+# DATABASE_URL ve SECRET_KEY değerlerini Coolify arayüzünden ortam değişkeni olarak girin.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - SERVICE_FQDN_APP_8000
+      - DATABASE_URL=${DATABASE_URL:?Coolify PostgreSQL bağlantı adresini girin}
+      - SECRET_KEY=${SECRET_KEY:?Uzun ve rastgele bir değer girin}
+      - SCALE_SOURCE=${SCALE_SOURCE:-ble}
+      - BLE_SCANNING_MODE=${BLE_SCANNING_MODE:-active}
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
+      - TZ=Europe/Istanbul
+    volumes:
+      # Sunucudaki BlueZ'ye D-Bus üzerinden erişim (SCALE_SOURCE=ble için)
+      - /var/run/dbus:/var/run/dbus
+    expose:
+      - "8000"

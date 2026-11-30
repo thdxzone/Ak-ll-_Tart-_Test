@@ -23,14 +23,15 @@ from akilli_tarti.domain.units import format_decimal_tr
 from akilli_tarti.repositories.measurement_repo import MeasurementCriteria, MeasurementRepository
 from akilli_tarti.repositories.profile_repo import ProfileRepository
 from akilli_tarti.services.measurement_views import DateRange, to_point, to_view
-from akilli_tarti.services.settings_store import AppSettings
+from akilli_tarti.services.settings_store import AccountSettings
 
 
 @dataclass(frozen=True)
 class InsightContext:
+    account_id: int
     calculator: BodyCompositionCalculator
     rules: Sequence[AlertRule]
-    settings: AppSettings
+    settings: AccountSettings
     now: datetime
 
 
@@ -59,10 +60,10 @@ class ProfileCard:
     id: int
     nickname: str
     full_name: str
-    gender: str
+    gender: str | None
     birth_date: date
     age: int
-    height_cm: float
+    height_cm: float | None
     color: str
     icon: str
     is_active: bool
@@ -84,6 +85,10 @@ class SeriesPoint:
     moving_average_kg: float
     bmi: float | None
     body_fat_percent: float | None
+    body_water_percent: float | None
+    skeletal_muscle_kg: float | None
+    bmr_kcal: int | None
+    resistance_ohm: int
 
 
 @dataclass(frozen=True)
@@ -140,8 +145,8 @@ class Notification:
 
 def build_profile_cards(session: Session, ctx: InsightContext) -> list[ProfileCard]:
     return [
-        build_profile_card(profile, _profile_measurements(session, profile.id), ctx)
-        for profile in ProfileRepository(session).list_all()
+        build_profile_card(profile, _profile_measurements(session, profile), ctx)
+        for profile in ProfileRepository(session, ctx.account_id).list_all()
     ]
 
 
@@ -150,13 +155,13 @@ def build_profile_card(
 ) -> ProfileCard:
     points = [to_point(m) for m in measurements]
     latest = points[-1] if points else None
-    bmi = calculate_bmi(latest.weight_kg, profile.height_cm) if latest else None
+    bmi = calculate_bmi(latest.weight_kg, profile.height_cm) if latest and profile.height_cm else None
     category = classify_bmi(bmi) if bmi is not None else None
     return ProfileCard(
         id=profile.id,
         nickname=profile.nickname,
         full_name=profile.full_name,
-        gender=profile.gender.value,
+        gender=profile.gender.value if profile.gender else None,
         birth_date=profile.birth_date,
         age=profile.age_on(ctx.now.date()),
         height_cm=profile.height_cm,
@@ -177,8 +182,8 @@ def build_profile_card(
 def build_dashboard(
     session: Session, profile: Profile, date_range: DateRange, tags: tuple[str, ...], ctx: InsightContext
 ) -> Dashboard:
-    all_measurements = _profile_measurements(session, profile.id)
-    filtered = _profile_measurements(session, profile.id, tags) if tags else all_measurements
+    all_measurements = _profile_measurements(session, profile)
+    filtered = _profile_measurements(session, profile, tags) if tags else all_measurements
     filtered_points = [to_point(m) for m in filtered]
     averages = moving_average(filtered_points)
     series = [
@@ -204,10 +209,10 @@ def build_dashboard(
 
 
 def build_comparison(
-    session: Session, profile_ids: list[int], date_range: DateRange, mode: CompareMode
+    session: Session, account_id: int, profile_ids: list[int], date_range: DateRange, mode: CompareMode
 ) -> list[CompareSeries]:
-    profiles = ProfileRepository(session).get_many(profile_ids)
-    measurements = MeasurementRepository(session)
+    profiles = ProfileRepository(session, account_id).get_many(profile_ids)
+    measurements = MeasurementRepository(session, account_id)
     result: list[CompareSeries] = []
     for profile in profiles:
         rows = measurements.find(
@@ -223,8 +228,8 @@ def build_comparison(
 
 def build_notifications(session: Session, ctx: InsightContext) -> list[Notification]:
     notifications: list[Notification] = []
-    for profile in ProfileRepository(session).list_all():
-        points = [to_point(m) for m in _profile_measurements(session, profile.id)]
+    for profile in ProfileRepository(session, ctx.account_id).list_all():
+        points = [to_point(m) for m in _profile_measurements(session, profile)]
         goal = _goal_view(profile.goal, points, ctx)
         if goal is not None and goal.status in _GOAL_NOTICES:
             title, severity = _GOAL_NOTICES[goal.status]
@@ -263,9 +268,10 @@ def _notification(
 
 
 def _profile_measurements(
-    session: Session, profile_id: int, tags: tuple[str, ...] = ()
+    session: Session, profile: Profile, tags: tuple[str, ...] = ()
 ) -> list[Measurement]:
-    return MeasurementRepository(session).find(MeasurementCriteria(profile_ids=(profile_id,), tags=tags))
+    criteria = MeasurementCriteria(profile_ids=(profile.id,), tags=tags)
+    return MeasurementRepository(session, profile.account_id).find(criteria)
 
 
 def _series_point(
@@ -279,6 +285,10 @@ def _series_point(
         moving_average_kg=moving_avg,
         bmi=view.bmi,
         body_fat_percent=view.body_fat_percent,
+        body_water_percent=view.body_water_percent,
+        skeletal_muscle_kg=view.skeletal_muscle_kg,
+        bmr_kcal=view.bmr_kcal,
+        resistance_ohm=view.resistance_ohm,
     )
 
 

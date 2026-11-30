@@ -3,7 +3,12 @@ from datetime import date, datetime, time, timedelta
 
 from akilli_tarti.domain.analytics.points import WeightPoint
 from akilli_tarti.domain.bmi import calculate_bmi, classify_bmi
-from akilli_tarti.domain.body_composition import BodyCompositionCalculator, BodyMeasurementInput
+from akilli_tarti.domain.body_composition import (
+    BodyComposition,
+    BodyCompositionCalculator,
+    BodyMeasurementInput,
+)
+from akilli_tarti.domain.energy import basal_metabolic_rate
 from akilli_tarti.domain.models import Measurement, Profile
 from akilli_tarti.domain.units import WeightReading
 
@@ -41,6 +46,9 @@ class MeasurementView:
     bmi_category: str | None
     bmi_label: str | None
     body_fat_percent: float | None
+    body_water_percent: float | None
+    skeletal_muscle_kg: float | None
+    bmr_kcal: int | None
     note: str
     tags: list[str]
     is_verified: bool
@@ -58,8 +66,9 @@ def to_point(measurement: Measurement) -> WeightPoint:
 def to_view(
     measurement: Measurement, profile: Profile | None, calculator: BodyCompositionCalculator
 ) -> MeasurementView:
-    bmi = calculate_bmi(measurement.weight_kg, profile.height_cm) if profile else None
+    bmi = calculate_bmi(measurement.weight_kg, profile.height_cm) if profile and profile.height_cm else None
     category = classify_bmi(bmi) if bmi is not None else None
+    composition = _body_composition(measurement, profile, calculator)
     return MeasurementView(
         id=measurement.id,
         profile_id=measurement.profile_id,
@@ -72,19 +81,31 @@ def to_view(
         bmi=bmi,
         bmi_category=category.value if category else None,
         bmi_label=category.label if category else None,
-        body_fat_percent=_body_fat_percent(measurement, profile, calculator),
+        body_fat_percent=composition.body_fat_percent if composition else None,
+        body_water_percent=composition.body_water_percent if composition else None,
+        skeletal_muscle_kg=composition.skeletal_muscle_kg if composition else None,
+        bmr_kcal=_bmr(measurement, profile),
         note=measurement.note,
         tags=sorted(tag.name for tag in measurement.tags),
         is_verified=measurement.is_verified,
     )
 
 
-def _body_fat_percent(
+def _bmr(measurement: Measurement, profile: Profile | None) -> int | None:
+    if profile is None or profile.height_cm is None or profile.gender is None:
+        return None
+    age = profile.age_on(measurement.measured_at.date())
+    return basal_metabolic_rate(measurement.weight_kg, profile.height_cm, age, profile.gender)
+
+
+def _body_composition(
     measurement: Measurement, profile: Profile | None, calculator: BodyCompositionCalculator
-) -> float | None:
+) -> BodyComposition | None:
     if profile is None or not measurement.is_fat_scale or measurement.resistance_ohm <= 0:
         return None
-    composition = calculator.calculate(
+    if profile.height_cm is None or profile.gender is None:
+        return None
+    return calculator.calculate(
         BodyMeasurementInput(
             weight_kg=measurement.weight_kg,
             height_cm=profile.height_cm,
@@ -93,4 +114,3 @@ def _body_fat_percent(
             gender=profile.gender,
         )
     )
-    return composition.body_fat_percent if composition else None

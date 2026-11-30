@@ -12,6 +12,7 @@ from akilli_tarti.scale.packet import build_attributes, build_packet
 from akilli_tarti.scale.source import Advertisement
 
 MAC = "C8:47:8C:00:00:01"
+PIN = "1234"
 
 
 class ScriptedScaleSource:
@@ -49,63 +50,146 @@ def locked_packet(sequence_no: int, weight_kg: float, resistance_ohm: int = 480)
     return Advertisement(raw, -60)
 
 
+def make_app(tmp_path: Path, source: object | None = None, db_name: str = "test.db"):  # noqa: ANN201
+    config = Settings(database_url=f"sqlite:///{tmp_path / db_name}", secret_key="test-secret", _env_file=None)
+    return create_app(config, source=source or SilentScaleSource())
+
+
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
-    config = Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", _env_file=None)
-    app = create_app(config, source=SilentScaleSource())
-    with TestClient(app) as test_client:
+    with TestClient(make_app(tmp_path)) as test_client:
+        register(test_client, "Ben", weight_kg=80)
         yield test_client
+
+
+def register(client: TestClient, name: str, weight_kg: float = 70, **extra: object) -> dict:
+    payload = {
+        "name": name,
+        "pin": PIN,
+        "birth_date": "1990-01-01",
+        "weight_kg": weight_kg,
+        "height_cm": 178,
+        "gender": "male",
+        **extra,
+    }
+    response = client.post("/api/auth/register", json=payload)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def active_profile(client: TestClient) -> dict:
+    return next(p for p in client.get("/api/profiles").json() if p["is_active"])
 
 
 def create_profile(client: TestClient, nickname: str) -> dict:
     response = client.post(
         "/api/profiles",
-        json={
-            "nickname": nickname,
-            "full_name": "Test Kişi",
-            "gender": "male",
-            "birth_date": "1990-01-01",
-            "height_cm": 178,
-            "color": "#2f6fe4",
-            "icon": "👤",
-        },
+        json={"nickname": nickname, "full_name": nickname, "birth_date": "1960-01-01", "color": "#2f6fe4", "icon": "👤"},
     )
     assert response.status_code == 201, response.text
     return response.json()
 
 
+def account_id(client: TestClient) -> int:
+    return client.get("/api/auth/me").json()["account_id"]
+
+
 def ingest(client: TestClient, advertisement: Advertisement) -> None:
-    client.app.state.container.ingest.handle(advertisement)
+    client.app.state.container.ingest.handle(advertisement, account_id(client))
+
+
+def scale_measurements(client: TestClient, **params: object) -> list[dict]:
+    return [m for m in client.get("/api/measurements", params=params).json() if m["scale_mac"] == MAC]
+
+
+def test_registration_creates_profile_with_first_weight(client: TestClient) -> None:
+    profile = active_profile(client)
+
+    assert profile["nickname"] == "Ben"
+    assert profile["last_weight_kg"] == 80
+    assert profile["measurement_count"] == 1
+
+
+def test_api_requires_login(tmp_path: Path) -> None:
+    with TestClient(make_app(tmp_path)) as anonymous:
+        assert anonymous.get("/api/profiles").status_code == 401
+        assert anonymous.get("/panel", follow_redirects=False).status_code == 303
+
+
+def test_login_logout_and_wrong_pin(client: TestClient) -> None:
+    client.post("/api/auth/logout")
+    assert client.get("/api/auth/me").status_code == 401
+
+    assert client.post("/api/auth/login", json={"name": "ben", "pin": "9999"}).status_code == 401
+    response = client.post("/api/auth/login", json={"name": " BEN ", "pin": PIN})
+
+    assert response.status_code == 200
+    assert client.get("/api/auth/me").json()["display_name"] == "Ben"
+
+
+def test_repeated_wrong_pin_locks_login(client: TestClient) -> None:
+    client.post("/api/auth/logout")
+    for _ in range(5):
+        client.post("/api/auth/login", json={"name": "Ben", "pin": "0000"})
+
+    assert client.post("/api/auth/login", json={"name": "Ben", "pin": PIN}).status_code == 429
+
+
+def test_duplicate_name_is_rejected(client: TestClient) -> None:
+    client.post("/api/auth/logout")
+    response = client.post(
+        "/api/auth/register",
+        json={"name": "ben", "pin": "5678", "birth_date": "1990-01-01", "weight_kg": 60},
+    )
+    assert response.status_code == 409
+
+
+def test_accounts_cannot_see_each_other(tmp_path: Path) -> None:
+    with TestClient(make_app(tmp_path)) as first, TestClient(first.app) as second:
+        register(first, "Ayşe")
+        register(second, "Mehmet", height_cm=None, gender=None)
+        ayse_profile = active_profile(first)
+
+        assert [p["nickname"] for p in second.get("/api/profiles").json()] == ["Mehmet"]
+        assert second.get(f"/api/analytics/{ayse_profile['id']}").status_code == 404
+        assert second.get("/api/measurements", params={"profile_id": ayse_profile["id"]}).json() == []
+        assert active_profile(second)["bmi"] is None
 
 
 def test_locked_measurement_is_saved_once_and_assigned_to_active(client: TestClient) -> None:
-    profile = create_profile(client, "Ben")
-    assert profile["is_active"] is True
+    profile = active_profile(client)
 
     for _ in range(4):
         ingest(client, locked_packet(sequence_no=10, weight_kg=78.4))
 
-    measurements = client.get("/api/measurements", params={"profile_id": profile["id"]}).json()
+    measurements = scale_measurements(client, profile_id=profile["id"])
     assert len(measurements) == 1
     assert measurements[0]["weight_kg"] == 78.4
     assert measurements[0]["bmi"] == 24.7
     assert measurements[0]["body_fat_percent"] is not None
+    assert measurements[0]["skeletal_muscle_kg"] is not None
+    assert measurements[0]["bmr_kcal"] is not None
 
 
 def test_smart_suggestion_when_weight_matches_other_profile(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    me = create_profile(client, "Ben")
+    me = active_profile(client)
     dad = create_profile(client, "Babam")
-    ingest(client, locked_packet(sequence_no=1, weight_kg=90))
-    first_id = client.get("/api/measurements").json()[0]["id"]
+    ingest(client, locked_packet(sequence_no=1, weight_kg=95))
+    first_id = scale_measurements(client)[0]["id"]
     client.patch(f"/api/measurements/{first_id}", json={"profile_id": dad["id"]})
 
     events: list[tuple[str, dict]] = []
     bus = client.app.state.container.bus
     original_publish = bus.publish
-    monkeypatch.setattr(bus, "publish", lambda kind, data: (events.append((kind, data)), original_publish(kind, data)))
-    ingest(client, locked_packet(sequence_no=2, weight_kg=89.2))
+
+    def capture(account: int, kind: str, data: dict) -> None:
+        events.append((kind, data))
+        original_publish(account, kind, data)
+
+    monkeypatch.setattr(bus, "publish", capture)
+    ingest(client, locked_packet(sequence_no=2, weight_kg=94.2))
 
     saved = next(data for kind, data in events if kind == "measurement_saved")
     assert saved["assigned_profile"]["id"] == me["id"]
@@ -113,24 +197,20 @@ def test_smart_suggestion_when_weight_matches_other_profile(
 
 
 def test_mac_filter_ignores_other_scales(client: TestClient) -> None:
-    create_profile(client, "Ben")
     client.patch("/api/settings", json={"mac_filter": ["11:22:33:44:55:66"]})
 
     ingest(client, locked_packet(sequence_no=1, weight_kg=70))
 
-    assert client.get("/api/measurements").json() == []
+    assert scale_measurements(client) == []
     assert client.get("/api/scales/seen").json()[0]["is_filtered_out"] is True
 
 
 def test_invalid_mac_filter_is_rejected(client: TestClient) -> None:
-    response = client.patch("/api/settings", json={"mac_filter": ["nope"]})
-
-    assert response.status_code == 422
+    assert client.patch("/api/settings", json={"mac_filter": ["nope"]}).status_code == 422
 
 
 def test_profile_delete_keeps_measurements_unassigned(client: TestClient) -> None:
-    profile = create_profile(client, "Ben")
-    ingest(client, locked_packet(sequence_no=1, weight_kg=70))
+    profile = active_profile(client)
 
     assert client.delete(f"/api/profiles/{profile['id']}").status_code == 204
 
@@ -140,10 +220,10 @@ def test_profile_delete_keeps_measurements_unassigned(client: TestClient) -> Non
 
 
 def test_move_tag_and_filter_measurement(client: TestClient) -> None:
-    me = create_profile(client, "Ben")
+    me = active_profile(client)
     dad = create_profile(client, "Babam")
     ingest(client, locked_packet(sequence_no=1, weight_kg=90))
-    measurement_id = client.get("/api/measurements").json()[0]["id"]
+    measurement_id = scale_measurements(client)[0]["id"]
 
     response = client.patch(
         f"/api/measurements/{measurement_id}",
@@ -151,16 +231,16 @@ def test_move_tag_and_filter_measurement(client: TestClient) -> None:
     )
 
     assert response.status_code == 200
-    assert client.get("/api/measurements", params={"profile_id": me["id"]}).json() == []
+    assert scale_measurements(client, profile_id=me["id"]) == []
     tagged = client.get(
         "/api/measurements", params={"profile_id": dad["id"], "tags": ["sabah aç karnına"]}
     ).json()
     assert [m["note"] for m in tagged] == ["kontrol"]
+    assert client.get("/api/tags").json() == ["sabah aç karnına"]
 
 
 def test_goal_dashboard_and_exports(client: TestClient) -> None:
-    profile = create_profile(client, "Ben")
-    ingest(client, locked_packet(sequence_no=1, weight_kg=80))
+    profile = active_profile(client)
     goal = client.put(
         f"/api/profiles/{profile['id']}/goal", json={"direction": "lose", "target_kg": 75}
     ).json()["goal"]
@@ -169,13 +249,12 @@ def test_goal_dashboard_and_exports(client: TestClient) -> None:
 
     dashboard = client.get(f"/api/analytics/{profile['id']}").json()
     assert dashboard["summary"]["current_kg"] == 80
-    assert len(dashboard["series"]) == 1
+    assert len(dashboard["monthly_averages"]) == 1
 
     csv_response = client.get(f"/api/export/{profile['id']}.csv")
     assert csv_response.status_code == 200
     assert "Ağırlık (kg)" in csv_response.content.decode("utf-8-sig")
-    xlsx_response = client.get(f"/api/export/{profile['id']}.xlsx")
-    assert xlsx_response.content[:2] == b"PK"
+    assert client.get(f"/api/export/{profile['id']}.xlsx").content[:2] == b"PK"
 
 
 def test_pages_render(client: TestClient) -> None:
@@ -191,17 +270,25 @@ def test_scan_session_saves_first_locked_measurement_then_stops(tmp_path: Path) 
         sequence_no=1, raw_weight=600, resistance_ohm=0, attributes=build_attributes(locked=False), mac=MAC
     )
     source = ScriptedScaleSource([Advertisement(unlocked, -60)] + [locked_packet(2, 68.4)] * 3)
-    config = Settings(database_url=f"sqlite:///{tmp_path / 'scan.db'}", _env_file=None)
-    with TestClient(create_app(config, source=source)) as test_client:
-        create_profile(test_client, "Ben")
-        assert test_client.get("/api/measurements").json() == []
+    with TestClient(make_app(tmp_path, source)) as test_client:
+        register(test_client, "Ben")
+        assert scale_measurements(test_client) == []
 
-        test_client.post("/api/scan/start")
+        assert test_client.post("/api/scan/start").status_code == 200
         deadline = time.monotonic() + 5
-        while not test_client.get("/api/measurements").json() and time.monotonic() < deadline:
+        while not scale_measurements(test_client) and time.monotonic() < deadline:
             time.sleep(0.05)
 
-        measurements = test_client.get("/api/measurements").json()
-        assert [m["weight_kg"] for m in measurements] == [68.4]
+        assert [m["weight_kg"] for m in scale_measurements(test_client)] == [68.4]
         assert test_client.app.state.container.ingest.is_scanning is False
         assert source.sessions == 1
+
+
+def test_second_account_cannot_start_scan_while_busy(tmp_path: Path) -> None:
+    with TestClient(make_app(tmp_path)) as first, TestClient(first.app) as second:
+        register(first, "Ayşe")
+        register(second, "Mehmet")
+
+        assert first.post("/api/scan/start").status_code == 200
+        assert second.post("/api/scan/start").status_code == 409
+        first.post("/api/scan/stop")

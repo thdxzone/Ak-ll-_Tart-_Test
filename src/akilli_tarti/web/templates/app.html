@@ -3,126 +3,213 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#2f6fe4">
+  <meta name="theme-color" content="#127a66">
   <title>Akıllı Tartı</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚖️%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/static/mobile.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-scale" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 9.5a5 5 0 0 1 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 9.8l1.4-1.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19h16M7 15l3.5-4 3 2.5L18 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 19.5c1.2-3.3 4-5 7-5s5.8 1.7 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
 <div class="phone">
-  <header class="m-header">
-    <button id="profile-chip" class="profile-chip" type="button" aria-label="Profil değiştir">
-      <span id="chip-avatar" class="avatar">👤</span>
-      <span class="chip-text"><small>Merhaba</small><strong id="chip-name">Profil seç</strong></span>
-      <span class="chev">▾</span>
-    </button>
-    <span id="offline-banner" class="offline" hidden>Bağlantı yok</span>
-  </header>
+  <!-- GİRİŞ / KAYIT -->
+  <section id="auth-screen" class="auth" hidden>
+    <div class="auth-hero">
+      <div class="auth-logo"><svg><use href="#i-scale"/></svg></div>
+      <h1>Akıllı Tartı</h1>
+      <p class="muted">Kilonu takip et, değişimini gör.</p>
+    </div>
+    <div class="segmented" role="tablist">
+      <button type="button" data-auth="register" class="active">Hesap oluştur</button>
+      <button type="button" data-auth="login">Giriş yap</button>
+    </div>
 
-  <main class="m-main">
-    <!-- TARTI -->
-    <section id="tab-scale" class="tab">
-      <div data-view="idle" class="view">
-        <div id="last-card" class="card last-card"></div>
-        <button id="start-button" class="start-button" type="button">
-          <span class="start-icon">⚖️</span>
-          <span>Tartıyı Başlat</span>
-        </button>
-        <p class="hint">Butona bastıktan sonra çıplak ayakla tartıya çıkın.</p>
+    <form id="register-form" class="auth-form">
+      <label>Adın <input name="name" required minlength="2" maxlength="50" autocomplete="name" placeholder="örn. Deniz Yılmaz"></label>
+      <div class="two">
+        <label>Doğum tarihi <input name="birth_date" type="date" required></label>
+        <label>Kilon (kg) <input name="weight_kg" type="number" min="20" max="350" step="0.1" required inputmode="decimal"></label>
       </div>
+      <label>PIN <small>(4–6 rakam, girişte kullanacaksın)</small>
+        <input name="pin" type="password" inputmode="numeric" pattern="\d{4,6}" minlength="4" maxlength="6" required autocomplete="new-password">
+      </label>
+      <details class="optional">
+        <summary>Boy ve cinsiyet <small>(isteğe bağlı, VKİ ve vücut analizi için)</small></summary>
+        <div class="two">
+          <label>Boy (cm) <input name="height_cm" type="number" min="50" max="250" step="1" inputmode="numeric"></label>
+          <label>Cinsiyet
+            <select name="gender">
+              <option value="">Belirtme</option>
+              <option value="male">Erkek</option>
+              <option value="female">Kadın</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <p class="form-error" data-role="error" hidden></p>
+      <button type="submit" class="button primary block">Hesabı oluştur</button>
+    </form>
 
-      <div data-view="scanning" class="view" hidden>
-        <div class="scan-ring" id="scan-ring">
-          <div class="scan-inner">
-            <span id="scan-weight" class="scan-weight">--,-</span>
-            <span id="scan-unit" class="scan-unit">kg</span>
+    <form id="login-form" class="auth-form" hidden>
+      <label>Adın <input name="name" required autocomplete="username"></label>
+      <label>PIN <input name="pin" type="password" inputmode="numeric" maxlength="6" required autocomplete="current-password"></label>
+      <p class="form-error" data-role="error" hidden></p>
+      <button type="submit" class="button primary block">Giriş yap</button>
+    </form>
+  </section>
+
+  <!-- UYGULAMA -->
+  <div id="app-shell" class="shell" hidden>
+    <header class="m-header">
+      <button id="profile-chip" class="profile-chip" type="button" aria-label="Profil değiştir">
+        <span id="chip-avatar" class="avatar">?</span>
+        <span class="chip-text"><small>Merhaba</small><strong><span id="chip-name">—</span> <span class="chev">▾</span></strong></span>
+      </button>
+      <span id="scale-pill" class="status-pill"><i></i><span>Tartı hazır</span></span>
+    </header>
+
+    <main class="m-main">
+      <!-- TARTI -->
+      <section id="tab-scale" class="tab">
+        <div data-view="idle" class="view">
+          <div id="last-card" class="card last-card"></div>
+          <div class="start-wrap">
+            <button id="start-button" class="start-button" type="button">
+              <span class="start-icon"><svg><use href="#i-scale"/></svg></span>
+              <span>Tartıyı başlat</span>
+            </button>
+          </div>
+          <p class="hint">Butona bastıktan sonra çıplak ayakla tartıya çıkın. Veriler ölçüm bitince kendiliğinden gelir.</p>
+        </div>
+
+        <div data-view="scanning" class="view scan-view" hidden>
+          <div class="scan-top">
+            <span id="scan-title" class="overline">Ölçüm</span>
+            <button id="cancel-button" class="round-button" type="button" aria-label="Vazgeç"><svg><use href="#i-close"/></svg></button>
+          </div>
+          <ol id="scan-steps" class="steps">
+            <li data-step="0">Bağlantı</li>
+            <li data-step="1">Tartıya çık</li>
+            <li data-step="2">Kilo</li>
+            <li data-step="3">Analiz</li>
+          </ol>
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="ring-track" cx="100" cy="100" r="86"/>
+              <circle id="ring-progress" class="ring-progress" cx="100" cy="100" r="86"/>
+            </svg>
+            <div class="ring-center">
+              <span id="scan-weight" class="scan-weight">--,-</span>
+              <span id="scan-unit" class="scan-unit">kg</span>
+            </div>
+          </div>
+          <h2 id="scan-label" class="scan-label">Tartıya çıkın</h2>
+          <p id="scan-hint" class="hint">Tartı dinleniyor. Çıplak ayakla tartıya çıkın.</p>
+        </div>
+
+        <div data-view="result" class="view" hidden>
+          <div class="result-top">
+            <button id="result-back" class="round-button" type="button" aria-label="Geri"><svg><use href="#i-back"/></svg></button>
+            <strong>Ölçüm sonucu</strong>
+            <span id="result-time" class="muted small"></span>
+          </div>
+          <div class="result-weight"><span id="result-weight">--,-</span><span id="result-unit">kg</span></div>
+          <div id="result-chips" class="chips center"></div>
+          <div id="result-saved" class="saved-banner"></div>
+          <h3 class="overline">Vücut analizi</h3>
+          <div id="body-grid" class="metric-grid"></div>
+          <p id="body-note" class="muted tiny"></p>
+          <div class="card">
+            <div class="card-head"><h3>Haftalık ortalama</h3></div>
+            <div class="chart-box"><canvas id="result-chart"></canvas></div>
+          </div>
+          <div id="result-goal" class="card" hidden></div>
+          <div class="card">
+            <h3>Analiz</h3>
+            <ul id="result-analysis" class="analysis"></ul>
+          </div>
+          <button id="done-button" class="button primary block" type="button">Tamam</button>
+        </div>
+
+        <div data-view="failed" class="view" hidden>
+          <div class="card center failed-card">
+            <h3 id="failed-title">Ölçüm alınamadı</h3>
+            <p id="failed-message" class="muted"></p>
+          </div>
+          <button id="retry-button" class="button primary block" type="button">Tekrar dene</button>
+          <button id="failed-back" class="button ghost block" type="button">Ana ekran</button>
+        </div>
+      </section>
+
+      <!-- GEÇMİŞ -->
+      <section id="tab-history" class="tab" hidden>
+        <div id="history-ranges" class="segmented" role="group" aria-label="Gruplama"></div>
+        <div id="history-summary" class="summary-row"></div>
+        <div class="card">
+          <div class="card-head"><h3 id="chart-title">Haftalık ortalama</h3><span class="muted tiny">Çubuğa dokunun</span></div>
+          <div class="chart-box tall"><canvas id="history-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 id="periods-title">Haftalar</h3>
+          <ul id="history-periods" class="list"></ul>
+          <button id="periods-more" class="link-more" type="button" hidden></button>
+        </div>
+        <div class="card">
+          <h3>Son ölçümler</h3>
+          <ul id="history-recent" class="list"></ul>
+          <button id="recent-more" class="link-more" type="button" hidden></button>
+        </div>
+        <p id="history-empty" class="empty" hidden>Henüz ölçüm yok.</p>
+      </section>
+
+      <!-- PROFİL -->
+      <section id="tab-profile" class="tab" hidden>
+        <div class="card">
+          <h3>Profiller</h3>
+          <ul id="profile-list" class="list"></ul>
+          <button id="add-profile" class="link-more" type="button">+ Profil ekle</button>
+        </div>
+        <div class="card">
+          <h3>Birim</h3>
+          <div id="unit-switch" class="segmented" role="group" aria-label="Birim">
+            <button type="button" data-unit="kg">kg</button>
+            <button type="button" data-unit="lb">lb</button>
           </div>
         </div>
-        <p id="scan-label" class="scan-label">Tartıya çıkın…</p>
-        <p class="hint">Ölçüm kesinleşene kadar kıpırdamadan durun.</p>
-        <button id="cancel-button" class="button ghost" type="button">Vazgeç</button>
-      </div>
-
-      <div data-view="result" class="view" hidden>
-        <div class="result-head card">
-          <p id="result-time" class="muted small"></p>
-          <div class="result-weight"><span id="result-weight">--,-</span><span id="result-unit">kg</span></div>
-          <p id="result-owner" class="small"></p>
-          <div id="result-chips" class="chips"></div>
+        <div class="card scale-card">
+          <span class="scale-icon"><svg><use href="#i-bt"/></svg></span>
+          <div class="grow">
+            <div class="title">Tartı</div>
+            <div id="scale-info" class="sub">—</div>
+          </div>
         </div>
-        <div id="result-suggestion" class="card banner" hidden></div>
-        <div class="card">
-          <h3>Haftalık ortalama</h3>
-          <div class="chart-box"><canvas id="result-chart"></canvas></div>
-        </div>
-        <div id="result-goal" class="card" hidden></div>
-        <div class="card">
-          <h3>Analiz</h3>
-          <ul id="result-analysis" class="analysis"></ul>
-        </div>
-        <button id="done-button" class="button primary block" type="button">Tamam</button>
-      </div>
+        <button id="logout-button" class="button ghost block" type="button">Çıkış yap</button>
+        <p class="center small"><a href="/panel">Gelişmiş panel →</a></p>
+      </section>
+    </main>
 
-      <div data-view="failed" class="view" hidden>
-        <div class="card center">
-          <div class="big-emoji">😕</div>
-          <h3 id="failed-title">Ölçüm alınamadı</h3>
-          <p id="failed-message" class="muted"></p>
-        </div>
-        <button id="retry-button" class="button primary block" type="button">Tekrar dene</button>
-        <button id="failed-back" class="button ghost block" type="button">Ana ekran</button>
-      </div>
-    </section>
+    <nav class="tabbar">
+      <button type="button" data-tab="scale" class="active"><span class="tab-icon"><svg><use href="#i-scale"/></svg></span>Tartı</button>
+      <button type="button" data-tab="history"><span class="tab-icon"><svg><use href="#i-chart"/></svg></span>Geçmiş</button>
+      <button type="button" data-tab="profile"><span class="tab-icon"><svg><use href="#i-user"/></svg></span>Profil</button>
+    </nav>
+  </div>
 
-    <!-- GEÇMİŞ -->
-    <section id="tab-history" class="tab" hidden>
-      <div id="history-ranges" class="segmented" role="group" aria-label="Gruplama"></div>
-      <div id="history-summary" class="summary-row"></div>
-      <div class="card">
-        <div class="chart-box tall"><canvas id="history-chart"></canvas></div>
-      </div>
-      <div class="card">
-        <h3 id="periods-title">Haftalar</h3>
-        <ul id="history-periods" class="list"></ul>
-        <button id="periods-more" class="button ghost block more-button" type="button" hidden></button>
-      </div>
-      <div class="card">
-        <h3>Son ölçümler</h3>
-        <ul id="history-recent" class="list"></ul>
-        <button id="recent-more" class="button ghost block more-button" type="button" hidden></button>
-      </div>
-      <p id="history-empty" class="empty" hidden>Henüz ölçüm yok.</p>
-    </section>
-
-    <!-- PROFİL -->
-    <section id="tab-profile" class="tab" hidden>
-      <div class="card">
-        <h3>Profiller</h3>
-        <ul id="profile-list" class="list"></ul>
-        <button id="add-profile" class="button ghost block" type="button">+ Profil ekle</button>
-      </div>
-      <div class="card">
-        <h3>Birim</h3>
-        <div id="unit-switch" class="segmented" role="group" aria-label="Birim">
-          <button type="button" data-unit="kg">kg</button>
-          <button type="button" data-unit="lb">lb</button>
-        </div>
-      </div>
-      <p class="center small"><a href="/panel">Gelişmiş panel →</a></p>
-    </section>
-  </main>
-
-  <nav class="tabbar">
-    <button type="button" data-tab="scale" class="active"><span>⚖️</span>Tartı</button>
-    <button type="button" data-tab="history"><span>📈</span>Geçmiş</button>
-    <button type="button" data-tab="profile"><span>👤</span>Profil</button>
-  </nav>
   <div id="toasts" class="toasts" aria-live="polite"></div>
 </div>
 
 <dialog id="profile-picker" class="sheet">
   <form method="dialog">
-    <h3>Kim tartılıyor?</h3>
+    <h3 id="picker-title">Kim tartılıyor?</h3>
     <ul id="picker-list" class="list"></ul>
     <button class="button ghost block" value="cancel">Kapat</button>
   </form>
@@ -131,21 +218,21 @@
 <dialog id="profile-sheet" class="sheet">
   <form id="profile-form">
     <h3 data-role="title">Profil</h3>
-    <label>Profil adı <input name="nickname" required maxlength="50" placeholder="örn. Ben, Annem"></label>
-    <div class="field">
-      <span>Cinsiyet</span>
-      <div class="segmented" role="radiogroup">
-        <label><input type="radio" name="gender" value="male" required> Erkek</label>
-        <label><input type="radio" name="gender" value="female"> Kadın</label>
-      </div>
-    </div>
+    <label>Profil adı <input name="nickname" required maxlength="50" placeholder="örn. Annem"></label>
     <div class="two">
       <label>Doğum tarihi <input name="birth_date" type="date" required></label>
-      <label>Boy (cm) <input name="height_cm" type="number" min="50" max="250" step="1" required inputmode="numeric"></label>
+      <label>Boy (cm) <input name="height_cm" type="number" min="50" max="250" step="1" inputmode="numeric"></label>
     </div>
+    <label>Cinsiyet
+      <select name="gender">
+        <option value="">Belirtme</option>
+        <option value="male">Erkek</option>
+        <option value="female">Kadın</option>
+      </select>
+    </label>
     <div class="field">
-      <span>İkon</span>
-      <div id="icon-choices" class="icon-choices"></div>
+      <span>Renk</span>
+      <div id="color-choices" class="color-choices"></div>
     </div>
     <div class="two">
       <label>Hedef

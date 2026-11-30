@@ -8,9 +8,10 @@ from akilli_tarti.db import create_db_engine, create_session_factory, init_schem
 from akilli_tarti.domain.alerts import AlertRule, load_rules
 from akilli_tarti.domain.body_composition import BodyCompositionCalculator, get_calculator
 from akilli_tarti.domain.dedup import DuplicateGuard
-from akilli_tarti.repositories.measurement_repo import MeasurementRepository
+from akilli_tarti.repositories.measurement_repo import recent_packet_keys
 from akilli_tarti.scale.fake_source import FakeScaleSource
 from akilli_tarti.scale.source import ScaleSource
+from akilli_tarti.services.auth import LoginThrottle
 from akilli_tarti.services.ingest import MeasurementIngestService
 from akilli_tarti.services.live_bus import LiveBus
 from akilli_tarti.services.recording import MeasurementRecorder
@@ -26,6 +27,7 @@ class AppContainer:
     calculator: BodyCompositionCalculator
     alert_rules: list[AlertRule]
     ingest: MeasurementIngestService
+    login_throttle: LoginThrottle
 
 
 def build_container(config: Settings, source: ScaleSource | None = None) -> AppContainer:
@@ -49,6 +51,7 @@ def build_container(config: Settings, source: ScaleSource | None = None) -> AppC
         calculator=get_calculator(config.body_composition_calculator),
         alert_rules=load_rules(),
         ingest=ingest,
+        login_throttle=LoginThrottle(),
     )
 
 
@@ -63,5 +66,5 @@ def create_scale_source(config: Settings) -> ScaleSource:
 def _seeded_guard(session_factory: sessionmaker[Session], window: timedelta) -> DuplicateGuard:
     guard = DuplicateGuard(window)
     with session_factory() as session:
-        guard.seed(MeasurementRepository(session).recent_packet_keys(datetime.now() - window))
+        guard.seed(recent_packet_keys(session, datetime.now() - window))
     return guard
