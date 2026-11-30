@@ -7,16 +7,15 @@ services:
     environment:
       - DATABASE_URL=${DATABASE_URL:?Coolify PostgreSQL bağlantı adresini girin}
       - SECRET_KEY=${SECRET_KEY:?Uzun ve rastgele bir değer girin}
-      - SCALE_SOURCE=${SCALE_SOURCE:-ble}
+      - SCALE_SOURCE=${SCALE_SOURCE:-remote}
+      - GATEWAY_TOKEN=${GATEWAY_TOKEN:-}
       - BLE_SCANNING_MODE=${BLE_SCANNING_MODE:-active}
       - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false}
       - TZ=Europe/Istanbul
-    volumes:
-      # Sunucudaki BlueZ'ye D-Bus üzerinden erişim (SCALE_SOURCE=ble için)
-      - /var/run/dbus:/var/run/dbus
-    security_opt:
-      # Docker'ın varsayılan AppArmor profili D-Bus çağrılarını (BlueZ) engelliyor
-      - apparmor:unconfined
+    # Tartı başka bir bilgisayardaki köprü programıyla okunuyor (SCALE_SOURCE=remote).
+    # Sunucuya Bluetooth adaptörü takılıp SCALE_SOURCE=ble yapılırsa şu iki ayar geri eklenmeli:
+    #   volumes: ["/var/run/dbus:/var/run/dbus"]
+    #   security_opt: ["apparmor:unconfined"]
     ports:
       # Sunucu IP'si üzerinden doğrudan erişim: http://<sunucu-ip>:8068
       - "${APP_PORT:-8068}:8000"

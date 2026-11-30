@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from akilli_tarti import __version__
-from akilli_tarti.api import analytics, auth, exports, live, measurements, pages, profiles, settings
+from akilli_tarti.api import analytics, auth, exports, gateway, live, measurements, pages, profiles, settings
 from akilli_tarti.config import Settings, get_settings
 from akilli_tarti.container import AppContainer, build_container
 from akilli_tarti.scale.source import ScaleSource
@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "web" / "static"
 ROUTERS = (
     auth.router,
+    gateway.router,
     profiles.router,
     measurements.router,
     analytics.router,

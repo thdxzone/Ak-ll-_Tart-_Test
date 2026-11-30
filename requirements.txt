@@ -8,4 +8,5 @@ itsdangerous>=2.2
 psycopg[binary]>=3.2
 bleak>=0.22
 openpyxl>=3.1
+httpx>=0.27
 -e .

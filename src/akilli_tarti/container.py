@@ -10,6 +10,7 @@ from akilli_tarti.domain.body_composition import BodyCompositionCalculator, get_
 from akilli_tarti.domain.dedup import DuplicateGuard
 from akilli_tarti.repositories.measurement_repo import recent_packet_keys
 from akilli_tarti.scale.fake_source import FakeScaleSource
+from akilli_tarti.scale.remote_source import RemoteScaleSource
 from akilli_tarti.scale.source import ScaleSource
 from akilli_tarti.services.auth import LoginThrottle
 from akilli_tarti.services.ingest import MeasurementIngestService
@@ -28,6 +29,7 @@ class AppContainer:
     alert_rules: list[AlertRule]
     ingest: MeasurementIngestService
     login_throttle: LoginThrottle
+    remote_source: RemoteScaleSource | None
 
 
 def build_container(config: Settings, source: ScaleSource | None = None) -> AppContainer:
@@ -36,8 +38,9 @@ def build_container(config: Settings, source: ScaleSource | None = None) -> AppC
     session_factory = create_session_factory(engine)
     settings_store = SettingsStore(session_factory)
     bus = LiveBus()
+    source = source or create_scale_source(config)
     ingest = MeasurementIngestService(
-        source=source or create_scale_source(config),
+        source=source,
         recorder=MeasurementRecorder(session_factory, settings_store),
         bus=bus,
         settings_store=settings_store,
@@ -52,6 +55,7 @@ def build_container(config: Settings, source: ScaleSource | None = None) -> AppC
         alert_rules=load_rules(),
         ingest=ingest,
         login_throttle=LoginThrottle(),
+        remote_source=source if isinstance(source, RemoteScaleSource) else None,
     )
 
 
@@ -60,6 +64,8 @@ def create_scale_source(config: Settings) -> ScaleSource:
         from akilli_tarti.scale.ble_source import BleScaleSource
 
         return BleScaleSource(config.ble_scanning_mode)
+    if config.scale_source is ScaleSourceKind.REMOTE:
+        return RemoteScaleSource()
     return FakeScaleSource(config.fake_scale_mac, config.fake_measurement_interval_seconds)
 
 

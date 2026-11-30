@@ -68,12 +68,28 @@ Aynı anda tek kişi tartılabilir; o sırada başlatmak isteyen kişi "Tartı �
    |---|---|
    | `DATABASE_URL` | 2. adımdaki PostgreSQL adresi |
    | `SECRET_KEY` | Uzun rastgele bir değer, örn. `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-   | `SCALE_SOURCE` | `ble` (gerçek tartı) veya `fake` (deneme) |
+   | `SCALE_SOURCE` | `remote` (köprü ile), `ble` (sunucuda Bluetooth) veya `fake` (deneme) |
+   | `GATEWAY_TOKEN` | `remote` modunda köprü anahtarı |
    | `BLE_SCANNING_MODE` | `active` (önerilen; BlueZ pasif mod için deneysel özellik ister) |
    | `SESSION_COOKIE_SECURE` | Site HTTPS ile açılıyorsa `true` |
 
 5. **Alan adı:** Coolify'da servise bir domain veya yerel adres atayıp *Deploy* deyin.
    Tablolar ilk açılışta otomatik oluşturulur.
+
+### Tartı köprüsü (sunucuda Bluetooth yoksa)
+
+Sunucuda Bluetooth donanımı yoksa tartıyı Bluetooth'u olan herhangi bir bilgisayar okur ve paketleri sunucuya iletir.
+Birden fazla bilgisayarda köprü çalıştırılabilir; aynı paketi iki köprü iletirse sunucu tek kayıt yapar.
+
+1. Coolify ortam değişkenleri: `SCALE_SOURCE=remote`, `GATEWAY_TOKEN=<uzun rastgele değer>`.
+2. Köprü bilgisayarında projeyi kurun (`pip install -r requirements.txt`) ve `.env` dosyasına şunları yazın:
+   ```env
+   GATEWAY_SERVER_URL=http://10.21.41.219:8068
+   GATEWAY_TOKEN=<sunucudakiyle aynı>
+   ```
+3. `kopru.bat` dosyasını çalıştırın (Linux: `python -m akilli_tarti.gateway`).
+
+Sunucu, köprüden gelen paketleri yalnızca bir kullanıcı "Tartıyı başlat" dediğinde kabul eder ve ölçümü o kullanıcıya kaydeder.
 
 ### Sunucuda Bluetooth
 

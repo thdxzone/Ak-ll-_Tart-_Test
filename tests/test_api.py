@@ -292,3 +292,55 @@ def test_second_account_cannot_start_scan_while_busy(tmp_path: Path) -> None:
         assert first.post("/api/scan/start").status_code == 200
         assert second.post("/api/scan/start").status_code == 409
         first.post("/api/scan/stop")
+
+
+def make_remote_app(tmp_path: Path):  # noqa: ANN201
+    config = Settings(
+        database_url=f"sqlite:///{tmp_path / 'remote.db'}",
+        secret_key="test-secret",
+        scale_source="remote",
+        gateway_token="gizli-anahtar",
+        _env_file=None,
+    )
+    return create_app(config)
+
+
+def gateway_post(client: TestClient, advertisement: Advertisement, token: str = "gizli-anahtar"):  # noqa: ANN201
+    return client.post(
+        "/api/gateway/packets",
+        json={"packets": [{"raw_hex": advertisement.raw.hex(), "rssi": advertisement.rssi}]},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+def test_gateway_rejects_wrong_token(tmp_path: Path) -> None:
+    with TestClient(make_remote_app(tmp_path)) as client:
+        assert gateway_post(client, locked_packet(1, 70), token="yanlis").status_code == 401
+
+
+def test_gateway_packets_ignored_without_scan_session(tmp_path: Path) -> None:
+    with TestClient(make_remote_app(tmp_path)) as client:
+        register(client, "Ben")
+        response = gateway_post(client, locked_packet(1, 70))
+
+        assert response.json() == {"accepted": 0, "scanning": False}
+        assert scale_measurements(client) == []
+
+
+def test_gateway_packets_recorded_during_scan_session(tmp_path: Path) -> None:
+    with TestClient(make_remote_app(tmp_path)) as client:
+        register(client, "Ben")
+        client.post("/api/scan/start")
+        time.sleep(0.1)
+
+        for _ in range(3):
+            assert gateway_post(client, locked_packet(7, 71.2)).json()["scanning"] in (True, False)
+        deadline = time.monotonic() + 5
+        while not scale_measurements(client) and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+        assert [m["weight_kg"] for m in scale_measurements(client)] == [71.2]
+
+
+def test_gateway_disabled_when_source_is_not_remote(client: TestClient) -> None:
+    assert gateway_post(client, locked_packet(1, 70)).status_code == 404

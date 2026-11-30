@@ -11,6 +11,7 @@ _POSTGRES_PREFIXES = ("postgres://", "postgresql://")
 class ScaleSourceKind(StrEnum):
     FAKE = "fake"
     BLE = "ble"
+    REMOTE = "remote"
 
 
 class Settings(BaseSettings):
@@ -23,6 +24,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     secret_key: str | None = None
     session_cookie_secure: bool = False
+    gateway_token: str | None = None
     session_max_age_days: int = 30
     dedup_window_minutes: int = 10
     scan_session_seconds: int = 90
