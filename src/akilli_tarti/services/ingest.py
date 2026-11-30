@@ -98,6 +98,7 @@ class MeasurementIngestService:
             pass
 
     async def _run_session(self, account_id: int, timeout_seconds: float) -> None:
+        logger.info("Tartı oturumu başladı (hesap=%s, kaynak=%s)", account_id, self._source.name)
         self._publish_scan(account_id, ScanState.SCANNING)
         try:
             async with asyncio.timeout(timeout_seconds):
@@ -116,6 +117,7 @@ class MeasurementIngestService:
             logger.exception("Tartı taraması başarısız")
             self._publish_scan(account_id, ScanState.ERROR, str(error) or type(error).__name__)
         finally:
+            logger.info("Tartı oturumu bitti (hesap=%s)", account_id)
             self._session_account_id = None
 
     def handle(self, advertisement: Advertisement, account_id: int) -> RecordedMeasurement | None:

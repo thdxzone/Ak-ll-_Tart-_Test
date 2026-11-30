@@ -29,6 +29,7 @@ import { GOAL_DIRECTION_LABELS, GOAL_STATUS_LABELS } from "./widgets.js";
 
 const SUMMARY_RANGE_DAYS = 63;
 const STALE_READING_MS = 10_000;
+const SCAN_START_TIMEOUT_MS = 15_000;
 const PERIODS_PREVIEW = 3;
 const RECENT_PREVIEW = 5;
 const SHOW_MORE_STEP = 10;
@@ -69,6 +70,7 @@ const PERIOD_MODES = {
 let scaleView = "idle";
 let scanStage = 0;
 let readingCount = 0;
+let scanStartTimer = null;
 let currentTab = "scale";
 let historyPeriod = "week";
 let editingProfile = null;
@@ -301,6 +303,12 @@ async function beginScan() {
   $("#scan-unit").textContent = displayUnit();
   setStage(0);
   showView("scanning");
+  clearTimeout(scanStartTimer);
+  scanStartTimer = setTimeout(() => {
+    if (scaleView === "scanning" && scanStage === 0) {
+      showFailed("error", "Sunucudan tarama durumu alınamadı");
+    }
+  }, SCAN_START_TIMEOUT_MS);
   try {
     await startScan();
   } catch (error) {
