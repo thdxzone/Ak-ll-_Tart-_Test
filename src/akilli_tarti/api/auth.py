@@ -5,10 +5,12 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
 from akilli_tarti.api.deps import SESSION_ACCOUNT_KEY, AccountDep, ContainerDep, SessionDep
+from akilli_tarti.container import AppContainer
 from akilli_tarti.domain.enums import Gender
+from akilli_tarti.domain.models import Account
 from akilli_tarti.repositories.account_repo import AccountRepository
 from akilli_tarti.services.accounts import LoginNameTakenError, Registration, register_account
-from akilli_tarti.services.auth import normalize_login_name, verify_pin
+from akilli_tarti.services.auth import issue_api_token, normalize_login_name, verify_pin
 
 router = APIRouter(prefix="/api/auth", tags=["hesap"])
 
@@ -50,8 +52,16 @@ class MeView:
     display_name: str
 
 
+@dataclass(frozen=True)
+class AuthResult:
+    account_id: int
+    display_name: str
+    token: str
+    """Mobil uygulama için: sonraki isteklerde `Authorization: Bearer <token>` olarak gönderilir."""
+
+
 @router.post("/register", status_code=201)
-def register(payload: RegisterIn, request: Request, session: SessionDep, container: ContainerDep) -> MeView:
+def register(payload: RegisterIn, request: Request, session: SessionDep, container: ContainerDep) -> AuthResult:
     registration = Registration(**payload.model_dump())
     try:
         registered = register_account(session, registration, datetime.now())
@@ -61,12 +71,11 @@ def register(payload: RegisterIn, request: Request, session: SessionDep, contain
         raise HTTPException(409, "Bu isimle bir hesap zaten var. Soyadınızı da ekleyerek deneyin.") from None
     account = registered.account
     container.settings_store.update_account(account.id, {"active_profile_id": registered.profile.id})
-    request.session[SESSION_ACCOUNT_KEY] = account.id
-    return MeView(account.id, account.display_name)
+    return _signed_in(request, container, account)
 
 
 @router.post("/login")
-def login(payload: LoginIn, request: Request, session: SessionDep, container: ContainerDep) -> MeView:
+def login(payload: LoginIn, request: Request, session: SessionDep, container: ContainerDep) -> AuthResult:
     login_name = normalize_login_name(payload.name)
     now = datetime.now()
     locked_until = container.login_throttle.locked_until(login_name, now)
@@ -78,8 +87,7 @@ def login(payload: LoginIn, request: Request, session: SessionDep, container: Co
         container.login_throttle.record_failure(login_name, now)
         raise HTTPException(401, "İsim veya PIN hatalı")
     container.login_throttle.record_success(login_name)
-    request.session[SESSION_ACCOUNT_KEY] = account.id
-    return MeView(account.id, account.display_name)
+    return _signed_in(request, container, account)
 
 
 @router.post("/logout", status_code=204)
@@ -94,3 +102,9 @@ async def logout(request: Request, container: ContainerDep) -> Response:
 @router.get("/me")
 def me(account: AccountDep) -> MeView:
     return MeView(account.id, account.display_name)
+
+
+def _signed_in(request: Request, container: AppContainer, account: Account) -> AuthResult:
+    request.session[SESSION_ACCOUNT_KEY] = account.id
+    token = issue_api_token(container.secret_key, account.id)
+    return AuthResult(account.id, account.display_name, token)

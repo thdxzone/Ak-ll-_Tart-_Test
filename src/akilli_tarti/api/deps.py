@@ -9,6 +9,7 @@ from akilli_tarti.container import AppContainer
 from akilli_tarti.domain.models import Account, Profile
 from akilli_tarti.repositories.account_repo import AccountRepository
 from akilli_tarti.repositories.profile_repo import ProfileRepository
+from akilli_tarti.services.auth import read_api_token
 from akilli_tarti.services.insights import InsightContext
 from akilli_tarti.services.measurement_views import DateRange
 
@@ -30,8 +31,8 @@ def get_session(container: ContainerDep) -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-def get_account(request: Request, session: SessionDep) -> Account:
-    account_id = request.session.get(SESSION_ACCOUNT_KEY)
+def get_account(request: Request, session: SessionDep, container: ContainerDep) -> Account:
+    account_id = _bearer_account_id(request, container) or request.session.get(SESSION_ACCOUNT_KEY)
     account = AccountRepository(session).get(account_id) if account_id else None
     if account is None:
         request.session.clear()
@@ -40,6 +41,13 @@ def get_account(request: Request, session: SessionDep) -> Account:
 
 
 AccountDep = Annotated[Account, Depends(get_account)]
+
+
+def _bearer_account_id(request: Request, container: AppContainer) -> int | None:
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    return read_api_token(container.secret_key, token, container.token_max_age_seconds)
 
 
 def get_insight_context(container: ContainerDep, account: AccountDep) -> InsightContext:

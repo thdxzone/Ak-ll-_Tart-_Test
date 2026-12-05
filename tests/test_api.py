@@ -344,3 +344,68 @@ def test_gateway_packets_recorded_during_scan_session(tmp_path: Path) -> None:
 
 def test_gateway_disabled_when_source_is_not_remote(client: TestClient) -> None:
     assert gateway_post(client, locked_packet(1, 70)).status_code == 404
+
+
+def phone_reading(client: TestClient, advertisement: Advertisement, **extra: object):  # noqa: ANN201
+    return client.post("/api/scales/readings", json={"raw_hex": advertisement.raw.hex(), **extra})
+
+
+def test_login_returns_token_usable_without_cookies(tmp_path: Path) -> None:
+    app = make_app(tmp_path)
+    with TestClient(app) as web, TestClient(app) as phone:
+        token = web.post(
+            "/api/auth/register",
+            json={"name": "Ben", "pin": PIN, "birth_date": "1990-01-01", "weight_kg": 70},
+        ).json()["token"]
+
+        assert phone.get("/api/profiles").status_code == 401
+        response = phone.get("/api/profiles", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200
+        assert phone.get("/api/profiles", headers={"Authorization": "Bearer sahte"}).status_code == 401
+
+
+def test_phone_reading_requires_paired_scale(client: TestClient) -> None:
+    response = phone_reading(client, locked_packet(3, 72.5))
+
+    assert response.status_code == 403
+    assert scale_measurements(client) == []
+
+
+def test_paired_scale_reading_is_recorded_once(client: TestClient) -> None:
+    assert client.post("/api/scales/paired", json={"mac": MAC.lower(), "name": "Banyo"}).status_code == 201
+    assert [s["mac"] for s in client.get("/api/scales/paired").json()] == [MAC]
+
+    first = phone_reading(client, locked_packet(3, 72.5)).json()
+    repeat = phone_reading(client, locked_packet(3, 72.5)).json()
+
+    assert first["duplicate"] is False
+    assert first["measurement"]["assigned_profile"]["nickname"] == "Ben"
+    assert repeat["duplicate"] is True
+    assert [m["weight_kg"] for m in scale_measurements(client)] == [72.5]
+
+
+def test_phone_reading_rejects_unlocked_and_future_packets(client: TestClient) -> None:
+    client.post("/api/scales/paired", json={"mac": MAC})
+    unlocked = build_packet(
+        sequence_no=1, raw_weight=700, resistance_ohm=0, attributes=build_attributes(locked=False), mac=MAC
+    )
+
+    assert phone_reading(client, Advertisement(unlocked, None)).status_code == 422
+    assert phone_reading(client, locked_packet(4, 70), measured_at="2099-01-01T00:00:00Z").status_code == 422
+
+
+def test_offline_reading_keeps_phone_timestamp(client: TestClient) -> None:
+    client.post("/api/scales/paired", json={"mac": MAC})
+
+    phone_reading(client, locked_packet(5, 69.9), measured_at="2026-01-10T07:30:00")
+
+    assert scale_measurements(client)[0]["measured_at"].startswith("2026-01-10T07:30")
+
+
+def test_unpair_and_invalid_mac(client: TestClient) -> None:
+    client.post("/api/scales/paired", json={"mac": MAC})
+
+    assert client.post("/api/scales/paired", json={"mac": "yanlis"}).status_code == 422
+    assert client.delete(f"/api/scales/paired/{MAC}").status_code == 204
+    assert client.delete("/api/scales/paired/yanlis").status_code == 404
+    assert client.get("/api/scales/paired").json() == []

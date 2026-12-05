@@ -14,6 +14,13 @@ _SERVER_KEY = "server"
 DISPLAY_UNIT_KG_FACTORS: dict[str, float] = {"kg": 1.0, "lb": KG_PER_LB}
 
 
+def normalize_mac(mac: str) -> str:
+    normalized = mac.strip().upper().replace("-", ":")
+    if not _MAC_PATTERN.match(normalized):
+        raise ValueError(f"Geçersiz MAC adresi: {mac}")
+    return normalized
+
+
 class ServerSettings(BaseModel):
     """Tüm hesaplar için ortak: hangi tartının dinleneceği."""
 
@@ -22,11 +29,7 @@ class ServerSettings(BaseModel):
     @field_validator("mac_filter")
     @classmethod
     def _normalize_macs(cls, macs: list[str]) -> list[str]:
-        normalized = [mac.strip().upper().replace("-", ":") for mac in macs if mac.strip()]
-        invalid = [mac for mac in normalized if not _MAC_PATTERN.match(mac)]
-        if invalid:
-            raise ValueError(f"Geçersiz MAC adresi: {', '.join(invalid)}")
-        return list(dict.fromkeys(normalized))
+        return list(dict.fromkeys(normalize_mac(mac) for mac in macs if mac.strip()))
 
     def accepts_mac(self, mac: str) -> bool:
         return not self.mac_filter or mac in self.mac_filter

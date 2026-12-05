@@ -1,5 +1,4 @@
 import logging
-import secrets
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
@@ -9,16 +8,27 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from akilli_tarti import __version__
-from akilli_tarti.api import analytics, auth, exports, gateway, live, measurements, pages, profiles, settings
+from akilli_tarti.api import (
+    analytics,
+    auth,
+    exports,
+    gateway,
+    live,
+    measurements,
+    pages,
+    profiles,
+    scales,
+    settings,
+)
 from akilli_tarti.config import Settings, get_settings
 from akilli_tarti.container import AppContainer, build_container
 from akilli_tarti.scale.source import ScaleSource
 
-logger = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "web" / "static"
 ROUTERS = (
     auth.router,
     gateway.router,
+    scales.router,
     profiles.router,
     measurements.router,
     analytics.router,
@@ -38,7 +48,7 @@ def create_app(config: Settings | None = None, source: ScaleSource | None = None
     app.state.container = container
     app.add_middleware(
         SessionMiddleware,
-        secret_key=_session_secret(config),
+        secret_key=container.secret_key,
         session_cookie="akilli_tarti_session",
         max_age=config.session_max_age_days * 24 * 3600,
         same_site="lax",
@@ -64,13 +74,6 @@ def _lifespan(container: AppContainer) -> Callable[[FastAPI], AbstractAsyncConte
             await container.ingest.stop_session()
 
     return lifespan
-
-
-def _session_secret(config: Settings) -> str:
-    if config.secret_key:
-        return config.secret_key
-    logger.warning("SECRET_KEY tanımlı değil; geçici anahtar üretildi, yeniden başlatınca oturumlar kapanır")
-    return secrets.token_urlsafe(32)
 
 
 def _configure_logging(level: str) -> None:

@@ -140,6 +140,18 @@ class MeasurementIngestService:
         self._bus.publish(account_id, "measurement_saved", asdict(recorded))
         return recorded
 
+    def record_from_phone(
+        self, packet: ScalePacket, measured_at: datetime, account_id: int
+    ) -> RecordedMeasurement | None:
+        """Telefonun kendi Bluetooth'uyla okuduğu kesin ölçümü kaydeder; tekrar paketse None döner."""
+        measured_at = measured_at.replace(microsecond=0)
+        if not self._guard.register(packet.mac, packet.sequence_no, measured_at):
+            return None
+        recorded = self._recorder.record(packet, measured_at, account_id)
+        logger.info("Telefondan ölçüm kaydedildi (id=%s)", recorded.measurement_id)
+        self._bus.publish(account_id, "measurement_saved", asdict(recorded))
+        return recorded
+
     def _publish_scan(self, account_id: int, state: ScanState, message: str = "") -> None:
         self._bus.publish(
             account_id,

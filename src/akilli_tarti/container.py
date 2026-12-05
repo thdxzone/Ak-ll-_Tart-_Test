@@ -1,3 +1,5 @@
+import logging
+import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -18,6 +20,8 @@ from akilli_tarti.services.live_bus import LiveBus
 from akilli_tarti.services.recording import MeasurementRecorder
 from akilli_tarti.services.settings_store import SettingsStore
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class AppContainer:
@@ -30,6 +34,11 @@ class AppContainer:
     ingest: MeasurementIngestService
     login_throttle: LoginThrottle
     remote_source: RemoteScaleSource | None
+    secret_key: str
+
+    @property
+    def token_max_age_seconds(self) -> int:
+        return self.config.session_max_age_days * 24 * 3600
 
 
 def build_container(config: Settings, source: ScaleSource | None = None) -> AppContainer:
@@ -56,6 +65,7 @@ def build_container(config: Settings, source: ScaleSource | None = None) -> AppC
         ingest=ingest,
         login_throttle=LoginThrottle(),
         remote_source=source if isinstance(source, RemoteScaleSource) else None,
+        secret_key=_resolve_secret(config),
     )
 
 
@@ -67,6 +77,13 @@ def create_scale_source(config: Settings) -> ScaleSource:
     if config.scale_source is ScaleSourceKind.REMOTE:
         return RemoteScaleSource()
     return FakeScaleSource(config.fake_scale_mac, config.fake_measurement_interval_seconds)
+
+
+def _resolve_secret(config: Settings) -> str:
+    if config.secret_key:
+        return config.secret_key
+    logger.warning("SECRET_KEY tanımlı değil; geçici anahtar üretildi, yeniden başlatınca oturumlar kapanır")
+    return secrets.token_urlsafe(32)
 
 
 def _seeded_guard(session_factory: sessionmaker[Session], window: timedelta) -> DuplicateGuard:

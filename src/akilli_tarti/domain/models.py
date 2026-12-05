@@ -90,6 +90,19 @@ class Goal(Base):
     profile: Mapped[Profile] = relationship(back_populates="goal")
 
 
+class ScalePairing(Base):
+    """Hesabın eşleştirdiği tartı; telefondan gelen ölçümler yalnızca eşleşmiş tartılardan kabul edilir."""
+
+    __tablename__ = "scale_pairings"
+    __table_args__ = (UniqueConstraint("account_id", "scale_mac", name="uq_scale_pairings_account_mac"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
+    scale_mac: Mapped[str] = mapped_column(String(17))
+    name: Mapped[str] = mapped_column(String(40))
+    paired_at: Mapped[datetime] = mapped_column(default=datetime.now)
+
+
 class Tag(Base):
     __tablename__ = "tags"
 

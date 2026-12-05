@@ -5,10 +5,14 @@ import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
+from itsdangerous import BadSignature, URLSafeTimedSerializer
+
 _SCRYPT_N = 2**14
 _SCRYPT_R = 8
 _SCRYPT_P = 1
 _SALT_BYTES = 16
+
+_TOKEN_SALT = "akilli-tarti-api-token"
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT = timedelta(minutes=5)
@@ -33,6 +37,20 @@ def verify_pin(pin: str, stored: str) -> bool:
         return False
     candidate = _scrypt(pin, bytes.fromhex(salt_hex), int(n), int(r), int(p))
     return hmac.compare_digest(candidate, bytes.fromhex(digest_hex))
+
+
+def issue_api_token(secret_key: str, account_id: int) -> str:
+    """Mobil uygulama için imzalı, süreli erişim anahtarı."""
+    return URLSafeTimedSerializer(secret_key, salt=_TOKEN_SALT).dumps({"account_id": account_id})
+
+
+def read_api_token(secret_key: str, token: str, max_age_seconds: int) -> int | None:
+    try:
+        payload = URLSafeTimedSerializer(secret_key, salt=_TOKEN_SALT).loads(token, max_age=max_age_seconds)
+    except BadSignature:
+        return None
+    account_id = payload.get("account_id") if isinstance(payload, dict) else None
+    return account_id if isinstance(account_id, int) else None
 
 
 def _scrypt(pin: str, salt: bytes, n: int = _SCRYPT_N, r: int = _SCRYPT_R, p: int = _SCRYPT_P) -> bytes:
