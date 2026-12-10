@@ -1,0 +1,101 @@
+label_key,name_tr,aliases,default_unit
+mercimek corbasi,Mercimek çorbası,kırmızı mercimek çorbası,kase
+ezogelin corbasi,Ezogelin çorbası,ezo gelin çorbası,kase
+yayla corbasi,Yayla çorbası,yoğurt çorbası,kase
+tarhana corbasi,Tarhana çorbası,tarhana,kase
+kuru fasulye,Kuru fasulye,etli kuru fasulye,tabak
+nohut yemegi,Nohut yemeği,etli nohut,tabak
+taze fasulye,Taze fasulye,zeytinyağlı fasulye,tabak
+pirinc pilavi,Pirinç pilavı,şehriyeli pirinç pilavı,tabak
+bulgur pilavi,Bulgur pilavı,domatesli bulgur pilavı,tabak
+makarna,Makarna,sade makarna,tabak
+izgara kofte,Izgara köfte,köfte,adet
+izgara tavuk,Izgara tavuk,ızgara tavuk göğsü,tabak
+tavuk sote,Tavuk sote,sebzeli tavuk sote,tabak
+karniyarik,Karnıyarık,karnı yarık,adet
+yaprak sarma,Yaprak sarma,yaprak sarması,adet
+biber dolmasi,Biber dolması,dolma biber,adet
+manti,Mantı,kayseri mantısı,tabak
+menemen,Menemen,yumurtalı menemen,tabak
+haslanmis yumurta,Haşlanmış yumurta,haşlama yumurta,adet
+beyaz peynir,Beyaz peynir,beyazpeynir,dilim
+siyah zeytin,Siyah zeytin,salamura siyah zeytin,adet
+ekmek,Ekmek,beyaz ekmek,dilim
+domates,Domates,dilimlenmiş domates,adet
+salatalik,Salatalık,hıyar,adet
+cacik,Cacık,kuru cacık,kase
+yogurt,Yoğurt,sade yoğurt,kase
+coban salatasi,Çoban salatası,coban salata,tabak
+sutlac,Sütlaç,fırın sütlaç,kase
+borek,Börek,peynirli börek,dilim
+simit,Simit,gevrek,adet
+domates corbasi,Domates çorbası,,kase
+sehriye corbasi,Şehriye çorbası,,kase
+tavuk suyu corbasi,Tavuk suyu çorbası,,kase
+sebze corbasi,Sebze çorbası,,kase
+mantar corbasi,Mantar çorbası,,kase
+brokoli corbasi,Brokoli çorbası,,kase
+dugun corbasi,Düğün çorbası,,kase
+yesil mercimek yemegi,Yeşil mercimek yemeği,kara şimşek,tabak
+barbunya pilaki,Barbunya pilaki,barbunya,tabak
+bezelye yemegi,Bezelye yemeği,,tabak
+ispanak yemegi,Ispanak yemeği,,tabak
+pirasa yemegi,Pırasa yemeği,zeytinyağlı pırasa,tabak
+bamya yemegi,Bamya yemeği,,tabak
+kabak yemegi,Kabak yemeği,,tabak
+turlu,Türlü,sebze türlüsü,tabak
+patates yemegi,Patates yemeği,sulu patates,tabak
+karnabahar yemegi,Karnabahar yemeği,,tabak
+zeytinyagli enginar,Zeytinyağlı enginar,,adet
+imam bayildi,İmam bayıldı,imambayıldı,adet
+mucver,Mücver,kabak mücveri,adet
+kabak dolmasi,Kabak dolması,,adet
+lahana sarmasi,Lahana sarması,,adet
+kisir,Kısır,,tabak
+arpa sehriye pilavi,Arpa şehriye pilavı,,tabak
+eriste,Erişte,,tabak
+firin makarna,Fırın makarna,,dilim
+et sote,Et sote,,tabak
+tas kebabi,Tas kebabı,,tabak
+orman kebabi,Orman kebabı,,tabak
+izmir kofte,İzmir köfte,,tabak
+sulu kofte,Sulu köfte,,tabak
+kadinbudu kofte,Kadınbudu köfte,,adet
+firinda tavuk,Fırında tavuk,,tabak
+haslama tavuk,Haşlama tavuk,,tabak
+tavuk sis,Tavuk şiş,,adet
+balik izgara,Balık ızgara,ızgara balık,adet
+hamsi tava,Hamsi tava,,tabak
+somon,Somon,ızgara somon,dilim
+et doner,Et döner,,tabak
+omlet,Omlet,sade omlet,adet
+sahanda yumurta,Sahanda yumurta,göz yumurta,adet
+kasar peyniri,Kaşar peyniri,kaşar,dilim
+lor peyniri,Lor peyniri,lor,kaşık
+yesil zeytin,Yeşil zeytin,,adet
+tam bugday ekmegi,Tam buğday ekmeği,,dilim
+tost,Tost,kaşarlı tost,adet
+pogaca,Poğaça,,adet
+gozleme,Gözleme,,adet
+krep,Krep,akıtma,adet
+bal,Bal,,kaşık
+recel,Reçel,,kaşık
+tereyagi,Tereyağı,,g
+patates puresi,Patates püresi,,kaşık
+patates salatasi,Patates salatası,,tabak
+mevsim salatasi,Mevsim salatası,yeşil salata,tabak
+havuc tarator,Havuç tarator,,kaşık
+ayran,Ayran,,bardak
+sut,Süt,,bardak
+muhallebi,Muhallebi,,kase
+irmik helvasi,İrmik helvası,,kase
+revani,Revani,,dilim
+elma,Elma,,adet
+muz,Muz,,adet
+portakal,Portakal,,adet
+armut,Armut,,adet
+mandalina,Mandalina,,adet
+karpuz,Karpuz,,dilim
+ceviz,Ceviz,,adet
+badem,Badem,,adet
+komposto,Komposto,hoşaf,kase

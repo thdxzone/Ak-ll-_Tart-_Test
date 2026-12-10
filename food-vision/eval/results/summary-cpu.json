@@ -1,0 +1,10 @@
+{
+  "device": "cpu",
+  "count": 30,
+  "classes": 30,
+  "top1": 0.7333333333333333,
+  "top3": 0.9333333333333333,
+  "mean_seconds": 0.414212460366673,
+  "min_confidence": "0.25",
+  "acceptance": true
+}
