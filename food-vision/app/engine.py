@@ -35,10 +35,13 @@ class Engine:
         return [(0, 0, *image.size)]
 
     def analyze(self, image: Image.Image, hint: str, request_id: UUID) -> Recognition:
+        return self.analyze_regions(image, hint, request_id, self.regions(image))
+
+    def analyze_regions(self, image, hint, request_id, boxes):
         result = Recognition(request_id=request_id, model=self.recognizer.model_id,
                              items=[], unknown_regions=0, is_food=False, warnings=[])
         hint = f" {normalize(hint)} "
-        for box in self.regions(image):
+        for box in boxes:
             prediction = self.recognizer.predict(image.crop(box))
             if prediction.food_score < self.food_minimum:
                 continue
@@ -66,6 +69,15 @@ class Engine:
 
 
 def build_engine(labels):
-    recognizer = load_plugin(os.getenv("RECOGNIZER", "app.siglip:SiglipRecognizer"),
-                             labels=labels, device=get_device())
-    return Engine(labels, recognizer)
+    from .multiple import Ensemble, MultiEngine, OwlDetector
+
+    stage = os.getenv("STAGE", "1")
+    if stage not in {"1", "2"}:
+        raise ValueError("Geçersiz aşama.")
+    device = get_device()
+    paths = os.getenv("RECOGNIZER", "app.siglip:SiglipRecognizer").split(",")
+    members = [load_plugin(path.strip(), labels=labels, device=device) for path in paths]
+    recognizer = members[0] if len(members) == 1 else Ensemble(members)
+    if stage == "1":
+        return Engine(labels, recognizer)
+    return MultiEngine(labels, recognizer, OwlDetector(device))
