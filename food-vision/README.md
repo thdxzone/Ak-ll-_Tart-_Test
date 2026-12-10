@@ -92,3 +92,13 @@ Araç, ana süreçte FastAPI üzerinden multipart yükleme, çözme, sınıfland
 | CUDA | GPU bulunmayan test ortamı | — | — | — |
 
 Ölçülen küçük sette top-3 ≥ %85 ve CPU ≤ 2 sn eşikleri geçildi. Sınıf başına tek örnek, hastane çekimlerindeki hatayı tahmin etmek için yetersizdir. Ön eğitim verisiyle olası örtüşme bilinmiyor. Çıktılar [ölçüm özetinde](eval/results/summary-cpu.json) ve [karışıklık matrisinde](eval/results/confusion-cpu.csv) yer alır.
+
+## Aşama 2 · Çoklu yemek
+
+`python scripts/fetch_model.py models/owlv2 --model owlv2` ile dedektörün yaklaşık 620 MB ağırlığını hazırlayın. `STAGE=2`, `DETECTOR_DIR=/models/owlv2` ve SigLIP2 diziniyle başlatın. OWLv2 yemek tarifleriyle bölge önerir, çakışan kutular elenir, her kırpım yerel sınıflandırıcıdan geçer. Bulunamayan bölgeler tespit performansına bağlıdır. Hiç aday yoksa tek görüntü sınıflandırması uygulanır. Bir tepside en fazla 32 aday işlenir. `DETECTION_THRESHOLD` varsayılanı 0.20'dir. `STAGE=1` varsayılan tek yemek yoludur.
+
+Birden çok tanıyıcı için `RECOGNIZER` değişkeninde `modül:Sınıf` yollarını virgülle ayırın. Her sınıf `labels` ve `device` ile oluşturulur. Aynı anahtarlara ait normalize skorlar ve yemek skorları eşit ağırlıkla ortalanır. Ek tanıyıcı kurulumundaki ağırlıkların ve lisanslarının yönetimi kuruluşa aittir.
+
+| Ek model | Kaynak | Lisans | Ticari kullanım |
+|---|---|---|---|
+| OWLv2 Base Patch16 Ensemble, tespit ağırlıkları | [Google model kartı](https://huggingface.co/google/owlv2-base-patch16-ensemble/tree/cfd3195ba4ea9592eec887ded089f4c08eff231d) | Apache-2.0 | Evet, lisans ve bildirim koşullarıyla |
