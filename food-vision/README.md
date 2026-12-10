@@ -8,6 +8,7 @@ Python 3.12 ile proje klasöründe çalıştırın. Yaklaşık 1,54 GB ağırlı
 
 ```sh
 python scripts/fetch_model.py models/siglip2
+chmod -R a+rX models
 docker build -t food-vision .
 docker network create --internal diet-internal
 docker volume create food-feedback
@@ -102,3 +103,56 @@ Birden çok tanıyıcı için `RECOGNIZER` değişkeninde `modül:Sınıf` yolla
 | Ek model | Kaynak | Lisans | Ticari kullanım |
 |---|---|---|---|
 | OWLv2 Base Patch16 Ensemble, tespit ağırlıkları | [Google model kartı](https://huggingface.co/google/owlv2-base-patch16-ensemble/tree/cfd3195ba4ea9592eec887ded089f4c08eff231d) | Apache-2.0 | Evet, lisans ve bildirim koşullarıyla |
+
+## Aşama 3 · Kalibre edilmiş porsiyon
+
+`STAGE=3` ile aşama 2 modellerini kullanın. Kurumdaki servis kabını üstten ve çemberi tam görünecek şekilde çekin. Her kurulum profili tek tip ve bilinen çapta tabak veya kase içindir. Farklı çaplar kullanıldığında ilgili servis istasyonuna uygun profili yükleyin. Çıkarım sırasında servis çapı fotoğraftan öğrenilemez.
+
+`CALIBRATION_FILE` bir yerel JSON dosyasının yoludur. Konteynere salt okunur bağlayın. Kurumun dolduracağı alanlar:
+
+| Alan | Nasıl ölçülür |
+|---|---|
+| diameter_cm | Görüntüde izlenecek çemberin çapı. Renkli referans çizgisi tanımlıysa onun dış kenarını, düz tabakta en dış kenarı ölçün. |
+| rim_rgb, rim_tolerance | İsteğe bağlı çember rengi ve kanal başına tolerans (1–90). Renk verilmezse elips fotoğraf kenarlarından bulunur. |
+| surface_rgb, surface_tolerance | Boş kabın iç yüzey rengini kurumdaki çekim ışığında ölçün. RGB kanal toleransı 1–90. |
+| foods | Anahtarı sözlükteki label_key olan ölçüm kayıtları |
+| thickness_cm | Aynı tarif ve servis biçimi için ölçülen ortalama etkin kalınlık. Tartılı denemelerle doğrulayın. |
+| density_g_ml | Gram çıktısı için ölçülen yoğunluk |
+| portion_ml, unit | Porsiyon çıktısı için bir standart tabak veya kasenin ölçülen hacmi ve birimi |
+
+Aşağıdaki sayılar yalnızca sentetik geometri testindendir. Klinik kurulum bu dosyayı kendi ölçümleriyle oluşturur.
+
+```json
+{
+  "diameter_cm": 20,
+  "rim_rgb": [0, 0, 190],
+  "rim_tolerance": 15,
+  "surface_rgb": [255, 255, 255],
+  "surface_tolerance": 25,
+  "foods": {"mercimek corbasi": {"thickness_cm": 2, "density_g_ml": 1, "unit": "g"}}
+}
+```
+
+Ölçek, doğrulanan referans elipsinin eksenleriyle hesaplanır. Yemek kutusunun içindeki boş tabak pikselleri çıkarılır. Görünür alan × kalibre edilmiş kalınlık yaklaşık hacmi verir. Hacim, yoğunlukla çarpılarak grama veya ölçülmüş standart hacme bölünerek tabak/kaseye çevrilir. Piksel sınıflandırması ve alan toplamı seçilen CPU/CUDA aygıtında çalışır. Derinlik, üst üste binme, gölge ve tabakla benzer renk hataya yol açabilir. Özellikle sıvı yemeklerde aynı yüzey alanı farklı doluluklara karşılık gelebilir. Kurum verisinde hata ölçümü bekleniyor.
+
+Kalibrasyon, tek ve tam görünen referans veya yeterli görünür alan bulunmadığında yanıt uyarısı varsayılan 1 tabak/adet miktarını bildirir. Sentetik geometri testi 20 cm referansla 50 g ve 0,5 kase dönüşümünü, ayrıca kesilmiş çemberde çekimserliği denetler.
+
+### İsteğe bağlı yerel hakem
+
+`USE_VLM=false` varsayılandır. `python scripts/fetch_model.py models/smolvlm --model smolvlm` ile ağırlıkları kurduktan sonra `STAGE=3 USE_VLM=true` ve `VLM_DIR` kullanın. İmajda bu yol `/models/smolvlm` değerindedir. Hakem her kabul edilmiş kırpımda önerilen etiketi görsel olarak kontrol eder. Kesin bir “yes” vermediği aday bilinmeyen bölgeye dönüşür. Hakem yeni bir etiket, miktar veya gram üretemez.
+
+| Ek model | Kaynak | Lisans | Ticari kullanım |
+|---|---|---|---|
+| SmolVLM-256M-Instruct, isteğe bağlı hakem ağırlıkları | [Hugging Face model kartı](https://huggingface.co/HuggingFaceTB/SmolVLM-256M-Instruct/tree/d039ab0d4b9311b617e8ffec1d06c8464364aeb3) | Apache-2.0 | Evet, lisans ve bildirim koşullarıyla |
+
+Aşama 2 için tespit doğruluğu, aşama 3 için grama göre mutlak hata ve hakemin katkısı bu küçük tek-yemek kümesinden çıkarılamaz.
+
+Çoklu yemek yolunun gerçek ağırlıklarla CPU kontrolünde haşlanmış yumurta ve simit kutuları bulundu. Aynı birleşik görselde bazı simit parçalarına poğaça, badem ve tam buğday ekmeği de dendi. Kırpım sınırları, üst üste binen yemekler ve sınıflandırma hataları diyetisyen kontrolü gerektirir.
+
+## Teslim dalları
+
+Hedef deponun `main` dalından başlayan üç inceleme dalı vardır. PR tabanları sırayla `main`, `food-vision/stage-1-single` ve `food-vision/stage-2-multiple` olmalıdır. Çevrimdışı teslim ZIP'indeki Git bundle, mevcut hedef deponun klonunda şu komutla alınabilir:
+
+```sh
+git fetch /dosya/yolu/food-vision-prs.bundle 'refs/heads/food-vision/*:refs/heads/food-vision/*'
+```
