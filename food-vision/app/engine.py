@@ -72,7 +72,7 @@ def build_engine(labels):
     from .multiple import Ensemble, MultiEngine, OwlDetector
 
     stage = os.getenv("STAGE", "1")
-    if stage not in {"1", "2"}:
+    if stage not in {"1", "2", "3"}:
         raise ValueError("Geçersiz aşama.")
     device = get_device()
     paths = os.getenv("RECOGNIZER", "app.siglip:SiglipRecognizer").split(",")
@@ -80,4 +80,8 @@ def build_engine(labels):
     recognizer = members[0] if len(members) == 1 else Ensemble(members)
     if stage == "1":
         return Engine(labels, recognizer)
-    return MultiEngine(labels, recognizer, OwlDetector(device))
+    detector = OwlDetector(device)
+    if stage == "2":
+        return MultiEngine(labels, recognizer, detector)
+    from .portions import PortionEngine
+    return PortionEngine(labels, recognizer, detector, device)
